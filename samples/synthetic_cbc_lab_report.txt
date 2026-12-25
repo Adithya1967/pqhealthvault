@@ -1,0 +1,28 @@
+SYNTHETIC DEMONSTRATION RECORD - NOT REAL PATIENT DATA
+================================================================
+Institution : Saveetha Teaching Demo Hospital (Synthetic)
+Record Type : Complete Blood Count (CBC) Laboratory Report
+Record ID   : SYN-LAB-2026-00101
+Subject     : Synthetic Patient A (DEMO-PT-001)
+Date        : 2026-12-20
+Ordering    : Dr. Demo Physician (Cardiology Dept - Synthetic)
+
+Test Parameter              Result      Unit        Reference Range   Flag
+---------------------------------------------------------------------------
+Hemoglobin                  13.8        g/dL        13.0 - 17.0       Normal
+WBC Count                   6.4         10^3/uL     4.0 - 11.0        Normal
+RBC Count                   4.7         10^6/uL     4.5 - 5.9         Normal
+Platelet Count              245         10^3/uL     150 - 400         Normal
+Hematocrit                  41.2        %           38.0 - 50.0       Normal
+MCV                         87.6        fL          80.0 - 100.0      Normal
+MCH                         29.4        pg          27.0 - 33.0       Normal
+Neutrophils                 58.0        %           40.0 - 70.0       Normal
+Lymphocytes                 32.0        %           20.0 - 40.0       Normal
+
+Clinical Summary (Synthetic):
+All hematological parameters fall within expected reference intervals.
+Follow-up routine check recommended in 12 months.
+
+DISCLAIMER: This file contains fabricated synthetic data generated solely
+for academic testing of post-quantum cryptographic storage and sharing
+(Team No. 355 - ML-KEM / ML-DSA / AES-256-GCM prototype).

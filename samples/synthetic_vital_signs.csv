@@ -1,0 +1,7 @@
+record_id,patient_code,recorded_utc,heart_rate_bpm,systolic_mmhg,diastolic_mmhg,spo2_percent,temp_celsius,notes
+SYN-VS-001,DEMO-PT-001,2026-12-20T08:00:00Z,72,118,76,98,36.7,Synthetic morning reading
+SYN-VS-002,DEMO-PT-001,2026-12-20T12:00:00Z,76,120,78,99,36.8,Synthetic midday reading
+SYN-VS-003,DEMO-PT-001,2026-12-20T16:00:00Z,74,119,77,98,36.9,Synthetic afternoon reading
+SYN-VS-004,DEMO-PT-001,2026-12-20T20:00:00Z,69,115,74,99,36.6,Synthetic evening reading
+SYN-VS-005,DEMO-PT-002,2026-12-21T08:15:00Z,81,126,82,97,37.0,Synthetic follow-up observation
+SYN-VS-006,DEMO-PT-002,2026-12-21T14:30:00Z,78,122,80,98,36.9,Synthetic post-rest observation

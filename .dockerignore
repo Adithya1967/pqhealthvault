@@ -1,0 +1,15 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/App_Data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.key
+**/*.pem
+**/*.pfx
+**/TestResults
+README.md
+samples/
