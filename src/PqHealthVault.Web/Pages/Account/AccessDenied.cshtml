@@ -1,0 +1,16 @@
+@page
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="pq-card auth-wide">
+    <div class="pq-card-body text-center py-5">
+        <i class="bi bi-shield-x text-danger" style="font-size: 2.75rem;"></i>
+        <h1 class="h4 mt-3 fw-semibold">Access Denied</h1>
+        <p class="text-muted mb-4">
+            You do not have permission to view this resource or perform the requested operation.
+            Authorization is strictly enforced on the server.
+        </p>
+        <a asp-page="/Index" class="btn btn-primary">Return to Dashboard</a>
+    </div>
+</div>

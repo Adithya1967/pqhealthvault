@@ -1,0 +1,107 @@
+@page
+@model PqHealthVault.Web.Pages.Documents.ManageAccessModel
+@{
+    ViewData["Title"] = "Manage Access & Revocation";
+}
+
+<div class="mb-3">
+    <h1 class="h4 fw-bold mb-1">Manage Access &amp; Revocation</h1>
+    <p class="small text-muted mb-0">Review and revoke recipient-specific sharing permissions on documents you own.</p>
+</div>
+
+<div class="alert alert-warning small d-flex align-items-start gap-2 mb-3">
+    <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+    <div>
+        <strong>Important revocation boundary:</strong> Revoking a permission disables the recipient's server-side key record and blocks all future retrieval through PqHealthVault. It <strong>cannot erase plaintext copies</strong> that a recipient legitimately downloaded before revocation. To protect future confidentiality against former recipients, upload a new encrypted version (new DEK &amp; signature).
+    </div>
+</div>
+
+<div class="pq-card">
+    @if (Model.Shares.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-shield-check"></i>
+            <h2 class="h6 fw-semibold text-dark">No sharing permissions yet</h2>
+            <p class="small mb-0">Share any document from <a asp-page="/Documents/Index">My Documents</a> to manage recipient access here.</p>
+        </div>
+    }
+    else
+    {
+        <div tabindex="0" role="region" aria-label="Sharing permissions and revocation" class="table-wrapper">
+            <table class="pq-table">
+                <thead>
+                    <tr>
+                        <th>Document</th>
+                        <th>Version</th>
+                        <th>Recipient</th>
+                        <th>KEM Key ID</th>
+                        <th>Granted (UTC)</th>
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Shares)
+                    {
+                        var dialogId = $"revoke-dlg-{s.Id:N}";
+                        <tr>
+                            <th>
+                                <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="text-decoration-none text-dark fw-semibold">@s.Document.Title</a>
+                            </th>
+                            <td><span class="mono-code">v@s.DocumentVersion.VersionNumber</span></td>
+                            <td class="small">
+                                <div>@s.RecipientUser.FullName</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">@s.RecipientUser.Email</div>
+                            </td>
+                            <td><span class="mono-code" style="font-size: 0.72rem;">@s.RecipientKeyRecord.RecipientKemKeyId</span></td>
+                            <td class="small text-muted">
+                                @s.GrantedAtUtc.ToString("yyyy-MM-dd HH:mm")
+                                @if (s.RevokedAtUtc.HasValue)
+                                {
+                                    <div class="text-danger" style="font-size: 0.72rem;">Revoked @s.RevokedAtUtc.Value.ToString("yyyy-MM-dd HH:mm")</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="pq-badge @(s.Status == ShareStatus.Active ? "pq-badge-success" : "pq-badge-danger")">@s.Status</span>
+                            </td>
+                            <td class="text-end">
+                                @if (s.Status == ShareStatus.Active)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-target="@dialogId">
+                                        <i class="bi bi-x-circle me-1"></i>Revoke
+                                    </button>
+
+                                    <dialog id="@dialogId" class="pq-dialog" aria-labelledby="@dialogId-title" data-open-trigger>
+                                        <div class="pq-card-header">
+                                            <h2 id="@dialogId-title" class="h6 mb-0 fw-semibold">Revoke sharing access?</h2>
+                                        </div>
+                                        <div class="pq-card-body small text-start">
+                                            <p class="mb-2">
+                                                Revoke <strong>@s.RecipientUser.FullName</strong> (@s.RecipientUser.Email)'s access to
+                                                <strong>@s.Document.Title</strong> (v@s.DocumentVersion.VersionNumber)?
+                                            </p>
+                                            <p class="text-muted mb-3">
+                                                Their recipient-specific ML-KEM key record will be deactivated immediately. Future downloads will be denied.
+                                                Previously downloaded copies cannot be erased remotely.
+                                            </p>
+                                            <div class="d-flex justify-content-end gap-2">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" data-dialog-close autofocus>Cancel</button>
+                                                <form method="post" asp-page-handler="Revoke" asp-route-shareId="@s.Id" class="d-inline">
+                                                    <button type="submit" class="btn btn-sm btn-danger">Confirm Revoke</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </dialog>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

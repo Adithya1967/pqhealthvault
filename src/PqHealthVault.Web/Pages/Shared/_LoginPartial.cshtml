@@ -1,0 +1,30 @@
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+@if (SignInManager.IsSignedIn(User))
+{
+    var appUser = await UserManager.GetUserAsync(User);
+    var roles = appUser is not null ? await UserManager.GetRolesAsync(appUser) : new List<string>();
+    var displayRole = UserRoles.GetDisplayName(roles.FirstOrDefault());
+
+    <div class="d-flex align-items-center gap-3">
+        <div class="text-end d-none d-md-block leading-tight">
+            <div class="fw-semibold small text-dark">@(appUser?.FullName ?? User.Identity?.Name)</div>
+            <div class="text-muted" style="font-size: 0.72rem;">@displayRole</div>
+        </div>
+        <a asp-page="/Account/Manage" class="btn btn-sm btn-outline-secondary" title="Keys &amp; Profile">
+            <i class="bi bi-person-circle"></i>
+        </a>
+        <form asp-page="/Account/Logout" method="post" class="d-inline">
+            <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-box-arrow-right me-1"></i><span class="d-none d-sm-inline">Sign out</span>
+            </button>
+        </form>
+    </div>
+}
+else
+{
+    <a class="btn btn-sm btn-outline-primary" asp-page="/Account/Login">Sign in</a>
+    <a class="btn btn-sm btn-primary" asp-page="/Account/Register">Register</a>
+}

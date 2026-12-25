@@ -1,0 +1,147 @@
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — PqHealthVault</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="app-shell">
+        @if (SignInManager.IsSignedIn(User))
+        {
+            var currentPath = Context.Request.Path.Value ?? "/";
+            var isAdmin = User.IsInRole(UserRoles.Administrator);
+            var canUpload = User.IsInRole(UserRoles.Doctor) || User.IsInRole(UserRoles.LabStaff);
+
+            <aside class="app-sidebar" aria-label="Primary navigation">
+                <div class="brand-block">
+                    <div class="brand-icon" aria-hidden="true">
+                        <i class="bi bi-shield-lock-fill"></i>
+                    </div>
+                    <div>
+                        <div class="brand-title">PqHealthVault</div>
+                        <div class="brand-subtitle">ML-KEM-768 · ML-DSA-65</div>
+                    </div>
+                </div>
+
+                <nav class="sidebar-nav" aria-label="Workspace menu">
+                    <div class="nav-section-label">Overview</div>
+                    <a class="nav-item-link @(currentPath == "/" || currentPath.Equals("/Index", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Index">
+                        <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                    </a>
+
+                    <div class="nav-section-label">Documents</div>
+                    @if (canUpload)
+                    {
+                        <a class="nav-item-link @(currentPath.StartsWith("/Documents/Upload", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Documents/Upload">
+                            <i class="bi bi-cloud-arrow-up"></i><span>Upload Document</span>
+                        </a>
+                        <a class="nav-item-link @(currentPath.Equals("/Documents", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Documents/Index", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Documents/Index">
+                            <i class="bi bi-folder2-open"></i><span>My Documents</span>
+                        </a>
+                        <a class="nav-item-link @(currentPath.StartsWith("/Documents/ManageAccess", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Documents/ManageAccess">
+                            <i class="bi bi-people"></i><span>Manage Access</span>
+                        </a>
+                    }
+                    <a class="nav-item-link @(currentPath.StartsWith("/Documents/SharedWithMe", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Documents/SharedWithMe">
+                        <i class="bi bi-inbox"></i><span>Shared With Me</span>
+                    </a>
+
+                    <div class="nav-section-label">Security &amp; Metrics</div>
+                    <a class="nav-item-link @(currentPath.StartsWith("/Audit", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Audit/Index">
+                        <i class="bi bi-journal-check"></i><span>Audit Logs</span>
+                    </a>
+                    <a class="nav-item-link @(currentPath.StartsWith("/Performance", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Performance/Index">
+                        <i class="bi bi-speedometer2"></i><span>Performance</span>
+                    </a>
+
+                    @if (isAdmin)
+                    {
+                        <div class="nav-section-label">Administration</div>
+                        <a class="nav-item-link @(currentPath.StartsWith("/Admin", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Admin/Users">
+                            <i class="bi bi-person-gear"></i><span>User Management</span>
+                        </a>
+                    }
+
+                    <div class="nav-section-label">Account</div>
+                    <a class="nav-item-link @(currentPath.StartsWith("/Account/Manage", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-page="/Account/Manage">
+                        <i class="bi bi-key"></i><span>Keys &amp; Profile</span>
+                    </a>
+                </nav>
+
+                <div class="sidebar-footer">
+                    <div class="pqc-pill">
+                        <span class="status-dot"></span>
+                        <span>NIST FIPS 203 / 204</span>
+                    </div>
+                    <div class="footer-note">Academic prototype · Team 355<br />Synthetic data only</div>
+                </div>
+            </aside>
+        }
+
+        <div class="app-main">
+            <header class="app-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    @if (SignInManager.IsSignedIn(User))
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" id="sidebarToggle" aria-label="Toggle navigation">
+                            <i class="bi bi-list"></i>
+                        </button>
+                    }
+                    else
+                    {
+                        <a asp-page="/Account/Login" class="d-flex align-items-center gap-2 text-decoration-none text-dark">
+                            <span class="brand-icon-sm"><i class="bi bi-shield-lock-fill"></i></span>
+                            <span class="fw-semibold">PqHealthVault</span>
+                        </a>
+                    }
+                    <span class="topbar-page-title d-none d-sm-inline">@(ViewData["Title"] ?? "Portal")</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <partial name="_LoginPartial" />
+                </div>
+            </header>
+
+            <main id="main-content" class="app-content">
+                @if (TempData["StatusMessage"] is string statusMsg && !string.IsNullOrWhiteSpace(statusMsg))
+                {
+                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="status">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>@statusMsg</span>
+                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] is string errMsg && !string.IsNullOrWhiteSpace(errMsg))
+                {
+                    <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <span>@errMsg</span>
+                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">
+                <span>Post-Quantum Secure Healthcare File Storage &amp; Sharing · AES-256-GCM · ML-KEM-768 · ML-DSA-65 · HKDF-SHA256</span>
+                <span>Academic Prototype — Not for Real Patient Data or Clinical Certification</span>
+            </footer>
+        </div>
+    </div>
+
+    <div class="sidebar-backdrop d-lg-none" id="sidebarBackdrop"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

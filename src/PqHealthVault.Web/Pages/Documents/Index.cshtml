@@ -1,0 +1,86 @@
+@page
+@model PqHealthVault.Web.Pages.Documents.IndexModel
+@{
+    ViewData["Title"] = "My Documents";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">My Encrypted Documents</h1>
+        <p class="small text-muted mb-0">Each version is stored once as AES-256-GCM ciphertext outside <span class="mono-code">wwwroot</span> and signed with ML-DSA-65.</p>
+    </div>
+    <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">
+        <i class="bi bi-cloud-arrow-up me-1"></i>Upload Document
+    </a>
+</div>
+
+<div class="pq-card">
+    @if (Model.Documents.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-file-earmark-lock"></i>
+            <h2 class="h6 fw-semibold text-dark">No documents uploaded yet</h2>
+            <p class="small mb-3">Upload a synthetic medical report, CSV, PDF, or diagnostic image to encrypt and sign it.</p>
+            <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">Upload First Document</a>
+        </div>
+    }
+    else
+    {
+        <div tabindex="0" role="region" aria-label="My encrypted documents" class="table-wrapper">
+            <table class="pq-table">
+                <thead>
+                    <tr>
+                        <th>Title &amp; File</th>
+                        <th>Category</th>
+                        <th>Current Ver</th>
+                        <th>Size (Plain → Cipher + Meta)</th>
+                        <th>Active Shares</th>
+                        <th>Updated (UTC)</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var doc in Model.Documents)
+                    {
+                        <tr>
+                            <th>
+                                <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="text-decoration-none text-dark fw-semibold">@doc.Title</a>
+                                <div class="small text-muted">@doc.OriginalFileName</div>
+                            </th>
+                            <td><span class="pq-badge pq-badge-neutral">@doc.Category</span></td>
+                            <td>
+                                <span class="mono-code">v@doc.CurrentVersionNumber</span>
+                                @if (doc.VersionCount > 1)
+                                {
+                                    <span class="small text-muted ms-1">(@doc.VersionCount total)</span>
+                                }
+                            </td>
+                            <td class="small">
+                                @doc.OriginalSizeBytes.ToString("N0") B → @doc.CiphertextSizeBytes.ToString("N0") B
+                                <div class="text-muted" style="font-size: 0.72rem;">+@doc.MetadataOverheadBytes.ToString("N0") B PQC metadata</div>
+                            </td>
+                            <td>
+                                @if (doc.ActiveShareCount > 0)
+                                {
+                                    <span class="pq-badge pq-badge-teal">@doc.ActiveShareCount recipient(s)</span>
+                                }
+                                else
+                                {
+                                    <span class="pq-badge pq-badge-neutral">Private</span>
+                                }
+                            </td>
+                            <td class="small text-muted">@doc.UpdatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="btn btn-sm btn-outline-primary">Details</a>
+                                <a asp-page="/Documents/Share" asp-route-versionId="@doc.CurrentVersionId" class="btn btn-sm btn-outline-secondary">Share</a>
+                                <a asp-page="/Documents/Download" asp-route-versionId="@doc.CurrentVersionId" class="btn btn-sm btn-primary" title="Verify &amp; Download">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

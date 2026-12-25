@@ -1,0 +1,237 @@
+@page "{id:guid}"
+@model PqHealthVault.Web.Pages.Documents.DetailsModel
+@{
+    ViewData["Title"] = Model.Doc.Title;
+}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h1 class="h4 fw-bold mb-0">@Model.Doc.Title</h1>
+            <span class="pq-badge pq-badge-neutral">@Model.Doc.Category</span>
+            <span class="mono-code">v@Model.SelectedVersion.VersionNumber</span>
+            @if (Model.SelectedVersion.IsCurrent)
+            {
+                <span class="pq-badge pq-badge-success">Current</span>
+            }
+            else
+            {
+                <span class="pq-badge pq-badge-warning">Superseded</span>
+            }
+        </div>
+        <p class="small text-muted mb-0">
+            Owner: <strong>@Model.Doc.Owner.FullName</strong> (@Model.Doc.Owner.Email)
+            @if (!string.IsNullOrWhiteSpace(Model.Doc.Description))
+            {
+                <span> · @Model.Doc.Description</span>
+            }
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-page="/Documents/Download" asp-route-versionId="@Model.SelectedVersion.Id" class="btn btn-primary btn-sm">
+            <i class="bi bi-download me-1"></i>Verify &amp; Download
+        </a>
+        <form method="post" asp-page-handler="VerifySignature" asp-route-id="@Model.Doc.Id" asp-route-versionId="@Model.SelectedVersion.Id" class="d-inline">
+            <button type="submit" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-patch-check me-1"></i>Verify ML-DSA Signature
+            </button>
+        </form>
+        @if (Model.IsOwner)
+        {
+            <a asp-page="/Documents/Share" asp-route-versionId="@Model.SelectedVersion.Id" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-share me-1"></i>Share
+            </a>
+            <a asp-page="/Documents/Upload" asp-route-existingDocumentId="@Model.Doc.Id" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-plus-circle me-1"></i>New Version
+            </a>
+        }
+    </div>
+</div>
+
+@if (Model.SignatureCheck is not null)
+{
+    <div class="alert @(Model.SignatureCheck.IsValid ? "alert-success" : "alert-danger") d-flex align-items-start gap-2 mb-4" role="status">
+        <i class="bi @(Model.SignatureCheck.IsValid ? "bi-patch-check-fill" : "bi-exclamation-octagon-fill") fs-5"></i>
+        <div>
+            <div class="fw-semibold">@(Model.SignatureCheck.IsValid ? "ML-DSA-65 Signature Verified" : "Signature Verification Failed")</div>
+            <div class="small">@Model.SignatureCheck.Message</div>
+            <div class="small text-muted mt-1">
+                Algorithm: <span class="mono-code">@Model.SignatureCheck.Algorithm</span> ·
+                Signer Key: <span class="mono-code">@Model.SignatureCheck.SignerKeyId</span> ·
+                Verification time: <strong>@Model.SignatureCheck.ElapsedMs.ToString("F4") ms</strong>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="pq-card mb-4">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Cryptographic Envelope (v@Model.SelectedVersion.VersionNumber)</h2>
+                <span class="pq-badge pq-badge-teal">Immutable Signed Metadata</span>
+            </div>
+            <div class="pq-card-body">
+                @if (Model.SelectedVersion.CryptoMetadata is not null)
+                {
+                    var m = Model.SelectedVersion.CryptoMetadata;
+                    <div class="row g-3 small">
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Bulk Encryption</span>
+                            <span class="fw-semibold">@m.AeadAlgorithm</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Key Encapsulation</span>
+                            <span class="fw-semibold">@m.KemAlgorithm</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Digital Signature</span>
+                            <span class="fw-semibold">@m.DsaAlgorithm (@m.SignatureBytes.Length.ToString("N0") B)</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Key Derivation</span>
+                            <span class="fw-semibold">@m.KdfAlgorithm</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Original File</span>
+                            <span>@Model.SelectedVersion.OriginalFileName (@Model.SelectedVersion.OriginalSizeBytes.ToString("N0") B)</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Ciphertext + PQC Metadata</span>
+                            <span>@Model.SelectedVersion.CiphertextSizeBytes.ToString("N0") B (+@m.MetadataOverheadBytes.ToString("N0") B meta)</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Signer Key ID</span>
+                            <span class="mono-code">@m.SignerKeyId</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">Canonical Schema</span>
+                            <span class="mono-code">@m.CanonicalVersion</span>
+                        </div>
+                        <div class="col-12">
+                            <span class="text-muted d-block">Ciphertext SHA-256 Digest</span>
+                            <span class="mono-code">@Convert.ToHexString(m.CiphertextHashSha256)</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">AES-GCM Nonce (12 B)</span>
+                            <span class="mono-code">@Convert.ToHexString(m.AesNonce)</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted d-block">AES-GCM Auth Tag (16 B)</span>
+                            <span class="mono-code">@Convert.ToHexString(m.AesAuthTag)</span>
+                        </div>
+                        <div class="col-12">
+                            <span class="text-muted d-block">Encrypted Blob Reference (outside wwwroot)</span>
+                            <span class="mono-code">@Model.SelectedVersion.StorageBlobKey</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="pq-card">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Version History</h2>
+                <span class="small text-muted">@Model.Versions.Count version(s)</span>
+            </div>
+            <div tabindex="0" role="region" aria-label="Document version history" class="table-wrapper">
+                <table class="pq-table">
+                    <thead>
+                        <tr>
+                            <th>Version</th>
+                            <th>File</th>
+                            <th>Size</th>
+                            <th>Uploaded (UTC)</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model.Versions)
+                        {
+                            <tr class="@(v.Id == Model.SelectedVersion.Id ? "table-active" : "")">
+                                <th><span class="mono-code">v@v.VersionNumber</span></th>
+                                <td class="small">
+                                    @v.OriginalFileName
+                                    @if (!string.IsNullOrWhiteSpace(v.VersionNote))
+                                    {
+                                        <div class="text-muted" style="font-size: 0.72rem;">@v.VersionNote</div>
+                                    }
+                                </td>
+                                <td class="small">@v.OriginalSizeBytes.ToString("N0") B</td>
+                                <td class="small text-muted">@v.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>
+                                    <span class="pq-badge @(v.IsCurrent ? "pq-badge-success" : "pq-badge-neutral")">@(v.IsCurrent ? "Current" : "Archive")</span>
+                                </td>
+                                <td class="text-end">
+                                    <a asp-page="/Documents/Details" asp-route-id="@Model.Doc.Id" asp-route-versionId="@v.Id" class="btn btn-sm btn-outline-primary">Inspect</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @if (Model.IsOwner)
+        {
+            <div class="pq-card mb-4">
+                <div class="pq-card-header">
+                    <h2 class="h6 mb-0 fw-semibold">Recipients for v@Model.SelectedVersion.VersionNumber</h2>
+                    <a asp-page="/Documents/Share" asp-route-versionId="@Model.SelectedVersion.Id" class="btn btn-sm btn-outline-primary">Add</a>
+                </div>
+                @if (Model.Shares.Count == 0)
+                {
+                    <div class="empty-state py-4">
+                        <i class="bi bi-people"></i>
+                        <p class="small mb-0">Not shared with anyone yet. Only you hold an active key record.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var s in Model.Shares)
+                        {
+                            <div class="list-group-item px-3 py-2">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold small">@s.RecipientUser.FullName</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">@s.RecipientUser.Email</div>
+                                    </div>
+                                    <span class="pq-badge @(s.Status == ShareStatus.Active ? "pq-badge-success" : "pq-badge-danger")">@s.Status</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.72rem;">
+                                    <span class="text-muted">KEM Key: <span class="mono-code">@s.RecipientKeyRecord.RecipientKemKeyId</span></span>
+                                    @if (s.Status == ShareStatus.Active)
+                                    {
+                                        <a asp-page="/Documents/ManageAccess" class="text-danger text-decoration-none fw-medium">Manage / Revoke</a>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                <div class="px-3 py-2 bg-light border-top small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Adding or revoking recipients never modifies the encrypted file or invalidates the original ML-DSA-65 signature.
+                </div>
+            </div>
+        }
+
+        <div class="pq-card">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Security Guarantees</h2>
+            </div>
+            <div class="pq-card-body small text-muted">
+                <ul class="ps-3 mb-0 d-flex flex-column gap-2">
+                    <li><strong>One encrypted blob per version:</strong> Sharing adds a compact recipient-specific ML-KEM-768 key record instead of duplicating the medical file.</li>
+                    <li><strong>Signature-before-decryption:</strong> Every download verifies ML-DSA-65 over canonical metadata and ciphertext hash before recovering the DEK.</li>
+                    <li><strong>Version binding:</strong> Document ID, version ID, and version number are bound into AES-GCM AAD and the ML-DSA signature to prevent stale-version substitution.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

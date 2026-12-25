@@ -1,0 +1,95 @@
+@page
+@model PqHealthVault.Web.Pages.Audit.IndexModel
+@{
+    ViewData["Title"] = "Audit Logs";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Security Audit Logs</h1>
+        <p class="small text-muted mb-0">
+            @(Model.IsAdmin ? "Viewing system-wide security events (Administrators cannot decrypt documents they do not own)." : "Viewing events for your account and documents you own.")
+            No plaintext files, private keys, DEKs, or shared secrets are ever logged.
+        </p>
+    </div>
+</div>
+
+<div class="pq-card mb-3">
+    <div class="pq-card-body py-2">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small mb-1">Event Type</label>
+                <select name="eventType" class="form-select form-select-sm">
+                    <option value="">All event types</option>
+                    @foreach (var et in Model.EventTypes)
+                    {
+                        <option value="@et" selected="@(Model.EventType == et)">@et</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Outcome</label>
+                <select name="outcome" class="form-select form-select-sm">
+                    <option value="">All outcomes</option>
+                    <option value="Success" selected="@(Model.Outcome == "Success")">Success</option>
+                    <option value="Denied" selected="@(Model.Outcome == "Denied")">Denied</option>
+                    <option value="Failed" selected="@(Model.Outcome == "Failed")">Failed</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+                <a asp-page="/Audit/Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="pq-card">
+    @if (Model.Logs.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-journal-check"></i>
+            <p class="mb-0">No audit events match the selected filters.</p>
+        </div>
+    }
+    else
+    {
+        <div tabindex="0" role="region" aria-label="Security audit log entries" class="table-wrapper">
+            <table class="pq-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp (UTC)</th>
+                        <th>Event Type</th>
+                        <th>Outcome</th>
+                        <th>Actor / Role</th>
+                        <th>Details</th>
+                        <th>Duration</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.Logs)
+                    {
+                        <tr>
+                            <td class="small text-nowrap text-muted">@log.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td><span class="mono-code" style="font-size: 0.72rem;">@log.EventType</span></td>
+                            <td>
+                                <span class="pq-badge @(log.Outcome == AuditOutcome.Success ? "pq-badge-success" : log.Outcome == AuditOutcome.Denied ? "pq-badge-warning" : "pq-badge-danger")">
+                                    @log.Outcome
+                                </span>
+                            </td>
+                            <td class="small">
+                                <div>@(log.UserEmail ?? log.UserId ?? "system")</div>
+                                @if (!string.IsNullOrEmpty(log.UserRole))
+                                {
+                                    <div class="text-muted" style="font-size: 0.72rem;">@UserRoles.GetDisplayName(log.UserRole)</div>
+                                }
+                            </td>
+                            <td class="small">@log.Details</td>
+                            <td class="small text-muted text-nowrap">@(log.DurationMs.HasValue ? $"{log.DurationMs.Value:F2} ms" : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,244 @@
+@page
+@model PqHealthVault.Web.Pages.Performance.IndexModel
+@{
+    ViewData["Title"] = "Performance Dashboard";
+    var primitiveRows = Model.Summary.Where(s => !s.IsEndToEnd).ToList();
+    var endToEndRows = Model.Summary.Where(s => s.IsEndToEnd).ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Cryptographic Performance Dashboard</h1>
+        <p class="small text-muted mb-0">
+            All timings are measured live with <span class="mono-code">System.Diagnostics.Stopwatch</span>. No fabricated benchmark data is used.
+        </p>
+    </div>
+    <form method="post" asp-page-handler="RunBenchmark" data-show-loading>
+        <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Running Real PQC Benchmark...">
+            <i class="bi bi-play-fill me-1"></i>Run Live Benchmark (1 KB / 64 KB / 512 KB)
+        </button>
+    </form>
+</div>
+
+@if (Model.LatestBenchmark is not null)
+{
+    <div class="pq-card mb-4">
+        <div class="pq-card-header">
+            <h2 class="h6 mb-0 fw-semibold">Latest Live Benchmark Run (Synthetic Random Payloads)</h2>
+            <span class="pq-badge pq-badge-success">@Model.LatestBenchmark.OperationsRecorded ops · @Model.LatestBenchmark.TotalDurationMs.ToString("F2") ms total</span>
+        </div>
+        <div tabindex="0" role="region" aria-label="Latest benchmark results" class="table-wrapper">
+            <table class="pq-table">
+                <thead>
+                    <tr>
+                        <th>Payload Size</th>
+                        <th>AES Enc (ms)</th>
+                        <th>AES Dec (ms)</th>
+                        <th>ML-KEM KeyGen</th>
+                        <th>ML-KEM Encaps</th>
+                        <th>ML-KEM Decaps</th>
+                        <th>HKDF (ms)</th>
+                        <th>ML-DSA KeyGen</th>
+                        <th>ML-DSA Sign</th>
+                        <th>ML-DSA Verify</th>
+                        <th>Meta Overhead</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.LatestBenchmark.SizeResults)
+                    {
+                        <tr class="small">
+                            <th>@r.Label</th>
+                            <td>@r.AesEncryptMs.ToString("F4")</td>
+                            <td>@r.AesDecryptMs.ToString("F4")</td>
+                            <td>@r.MlKemKeyGenMs.ToString("F4")</td>
+                            <td>@r.MlKemEncapsMs.ToString("F4")</td>
+                            <td>@r.MlKemDecapsMs.ToString("F4")</td>
+                            <td>@r.HkdfDeriveMs.ToString("F4")</td>
+                            <td>@r.MlDsaKeyGenMs.ToString("F4")</td>
+                            <td>@r.MlDsaSignMs.ToString("F4")</td>
+                            <td>@r.MlDsaVerifyMs.ToString("F4")</td>
+                            <td><span class="mono-code">+@r.MetadataOverheadBytes.ToString("N0") B</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="pq-card h-100">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Individual Cryptographic Operation Mean Latency (ms)</h2>
+                <span class="pq-badge pq-badge-teal">Primitive Only</span>
+            </div>
+            <div class="pq-card-body">
+                @if (primitiveRows.Count == 0)
+                {
+                    <div class="empty-state py-4"><p class="mb-0 small">Run the live benchmark or upload a document to collect real timings.</p></div>
+                }
+                else
+                {
+                    <canvas id="primitiveChart" height="220" aria-label="Individual cryptographic operation latencies"></canvas>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="pq-card h-100">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">End-to-End Application Workflow Latency (ms)</h2>
+                <span class="pq-badge pq-badge-neutral">Includes DB + Storage + Authz</span>
+            </div>
+            <div class="pq-card-body">
+                @if (endToEndRows.Count == 0)
+                {
+                    <div class="empty-state py-4"><p class="mb-0 small">Upload, share, or download a document to record end-to-end timings.</p></div>
+                }
+                else
+                {
+                    <canvas id="e2eChart" height="220" aria-label="End-to-end application workflow latencies"></canvas>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="pq-card mb-4">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Aggregated Individual Cryptographic Primitive Timings</h2>
+                <span class="small text-muted">@primitiveRows.Sum(r => r.SampleCount) samples recorded</span>
+            </div>
+            <div tabindex="0" role="region" aria-label="Cryptographic primitive timing table" class="table-wrapper">
+                <table class="pq-table">
+                    <thead>
+                        <tr>
+                            <th>Operation</th>
+                            <th>Algorithm</th>
+                            <th>Samples</th>
+                            <th>Mean (ms)</th>
+                            <th>Min (ms)</th>
+                            <th>Max (ms)</th>
+                            <th>Avg Input (B)</th>
+                            <th>Avg Overhead (B)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in primitiveRows)
+                        {
+                            <tr>
+                                <th>@row.OperationType</th>
+                                <td><span class="mono-code" style="font-size: 0.74rem;">@row.Algorithm</span></td>
+                                <td>@row.SampleCount</td>
+                                <td class="fw-semibold">@row.MeanMs.ToString("F4")</td>
+                                <td class="small text-muted">@row.MinMs.ToString("F4")</td>
+                                <td class="small text-muted">@row.MaxMs.ToString("F4")</td>
+                                <td class="small">@row.AvgInputBytes.ToString("N0")</td>
+                                <td class="small">@row.AvgOverheadBytes.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="pq-card">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">End-to-End Workflow Timings (Distinct from Primitive Cost)</h2>
+                <span class="small text-muted">Includes validation, DB I/O, storage I/O, and authorization</span>
+            </div>
+            <div tabindex="0" role="region" aria-label="End-to-end timing table" class="table-wrapper">
+                <table class="pq-table">
+                    <thead>
+                        <tr>
+                            <th>Workflow</th>
+                            <th>Pipeline</th>
+                            <th>Samples</th>
+                            <th>Mean (ms)</th>
+                            <th>Min (ms)</th>
+                            <th>Max (ms)</th>
+                            <th>Avg Payload (B)</th>
+                            <th>Avg Crypto Overhead (B)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in endToEndRows)
+                        {
+                            <tr>
+                                <th>@row.OperationType</th>
+                                <td><span class="mono-code" style="font-size: 0.74rem;">@row.Algorithm</span></td>
+                                <td>@row.SampleCount</td>
+                                <td class="fw-semibold">@row.MeanMs.ToString("F3")</td>
+                                <td class="small text-muted">@row.MinMs.ToString("F3")</td>
+                                <td class="small text-muted">@row.MaxMs.ToString("F3")</td>
+                                <td class="small">@row.AvgInputBytes.ToString("N0")</td>
+                                <td class="small">@row.AvgOverheadBytes.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const primLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(primitiveRows.Select(r => r.OperationType)));
+        const primData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(primitiveRows.Select(r => r.MeanMs)));
+        const e2eLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(endToEndRows.Select(r => r.OperationType)));
+        const e2eData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(endToEndRows.Select(r => r.MeanMs)));
+
+        const primCanvas = document.getElementById('primitiveChart');
+        if (primCanvas && primLabels.length) {
+            new Chart(primCanvas, {
+                type: 'bar',
+                data: {
+                    labels: primLabels,
+                    datasets: [{
+                        label: 'Mean latency (ms)',
+                        data: primData,
+                        backgroundColor: 'rgba(15, 110, 122, 0.78)',
+                        borderColor: '#0f6e7a',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true, title: { display: true, text: 'Milliseconds (ms)' } } }
+                }
+            });
+        }
+
+        const e2eCanvas = document.getElementById('e2eChart');
+        if (e2eCanvas && e2eLabels.length) {
+            new Chart(e2eCanvas, {
+                type: 'bar',
+                data: {
+                    labels: e2eLabels,
+                    datasets: [{
+                        label: 'Mean latency (ms)',
+                        data: e2eData,
+                        backgroundColor: 'rgba(29, 91, 140, 0.78)',
+                        borderColor: '#1d5b8c',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, title: { display: true, text: 'Milliseconds (ms)' } } }
+                }
+            });
+        }
+    </script>
+}

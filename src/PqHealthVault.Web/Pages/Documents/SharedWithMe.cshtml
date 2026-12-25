@@ -1,0 +1,94 @@
+@page
+@model PqHealthVault.Web.Pages.Documents.SharedWithMeModel
+@{
+    ViewData["Title"] = "Shared With Me";
+}
+
+<div class="mb-3">
+    <h1 class="h4 fw-bold mb-1">Shared With Me</h1>
+    <p class="small text-muted mb-0">Documents shared with your account via recipient-specific ML-KEM-768 encapsulated keys. Downloads verify ML-DSA-65 before decryption.</p>
+</div>
+
+<div class="pq-card">
+    @if (Model.Shares.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <h2 class="h6 fw-semibold text-dark">Nothing shared with you yet</h2>
+            <p class="small mb-0">When a Doctor or Lab Staff member shares an encrypted document with you, it will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div tabindex="0" role="region" aria-label="Documents shared with me" class="table-wrapper">
+            <table class="pq-table">
+                <thead>
+                    <tr>
+                        <th>Document &amp; File</th>
+                        <th>Shared By</th>
+                        <th>Version</th>
+                        <th>Granted (UTC)</th>
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Shares)
+                    {
+                        var isExpired = s.Status == ShareStatus.Active && s.ExpiresAtUtc.HasValue && s.ExpiresAtUtc <= DateTime.UtcNow;
+                        var isUsable = s.Status == ShareStatus.Active && !isExpired && s.RecipientKeyRecord.IsActive;
+                        <tr>
+                            <th>
+                                <div class="fw-semibold">@s.Document.Title</div>
+                                <div class="small text-muted">@s.DocumentVersion.OriginalFileName (@s.DocumentVersion.OriginalSizeBytes.ToString("N0") B)</div>
+                                @if (!string.IsNullOrWhiteSpace(s.Notes))
+                                {
+                                    <div class="text-muted" style="font-size: 0.74rem;">Note: @s.Notes</div>
+                                }
+                            </th>
+                            <td class="small">
+                                <div>@s.GrantedByUser.FullName</div>
+                                <div class="text-muted" style="font-size: 0.73rem;">@s.GrantedByUser.Email</div>
+                            </td>
+                            <td><span class="mono-code">v@s.DocumentVersion.VersionNumber</span></td>
+                            <td class="small text-muted">
+                                @s.GrantedAtUtc.ToString("yyyy-MM-dd HH:mm")
+                                @if (s.ExpiresAtUtc.HasValue)
+                                {
+                                    <div style="font-size: 0.72rem;">Exp: @s.ExpiresAtUtc.Value.ToString("yyyy-MM-dd")</div>
+                                }
+                            </td>
+                            <td>
+                                @if (isUsable)
+                                {
+                                    <span class="pq-badge pq-badge-success">Active</span>
+                                }
+                                else if (isExpired)
+                                {
+                                    <span class="pq-badge pq-badge-warning">Expired</span>
+                                }
+                                else
+                                {
+                                    <span class="pq-badge pq-badge-danger">Revoked</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (isUsable)
+                                {
+                                    <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="btn btn-sm btn-outline-primary">Details</a>
+                                    <a asp-page="/Documents/Download" asp-route-versionId="@s.DocumentVersionId" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-download me-1"></i>Download
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">Access blocked</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

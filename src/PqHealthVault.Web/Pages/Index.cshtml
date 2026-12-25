@@ -1,0 +1,184 @@
+@page
+@model PqHealthVault.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Welcome, @Model.UserFullName</h1>
+        <p class="text-muted small mb-0">
+            Role: <strong>@Model.DisplayRole</strong> · Protected with AES-256-GCM, ML-KEM-768 (FIPS 203), ML-DSA-65 (FIPS 204), and HKDF-SHA256
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.CanUpload)
+        {
+            <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">
+                <i class="bi bi-cloud-arrow-up me-1"></i>Upload Document
+            </a>
+        }
+        <a asp-page="/Performance/Index" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-speedometer2 me-1"></i>Benchmarks
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="stat-label">@(Model.CanUpload ? "My Documents" : "Accessible Docs")</div>
+                <div class="stat-value">@Model.OwnedDocumentCount</div>
+                <div class="stat-sub">@Model.TotalVersionCount encrypted version(s)</div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-file-earmark-lock2"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="stat-label">Active Shares</div>
+                <div class="stat-value">@Model.ActiveShareCount</div>
+                <div class="stat-sub">@Model.SharedWithMeCount shared with you</div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-share"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="stat-label">PQC Key Pairs</div>
+                <div class="stat-value">@Model.ActiveKeyPairCount</div>
+                <div class="stat-sub">ML-KEM-768 &amp; ML-DSA-65 active</div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-key"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="stat-label">Security Events</div>
+                <div class="stat-value">@Model.SecurityEventCount</div>
+                <div class="stat-sub">@Model.DeniedOrFailedEventCount denied / failed</div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-shield-check"></i></div>
+        </div>
+    </div>
+</div>
+
+<div class="pq-card mb-4">
+    <div class="pq-card-header">
+        <h2 class="h6 mb-0 fw-semibold">Hybrid Post-Quantum Protection Pipeline</h2>
+        <span class="pq-badge pq-badge-teal">Genuine Cryptographic Engine</span>
+    </div>
+    <div class="pq-card-body">
+        <div class="row g-2">
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>1. AES-256-GCM</strong>Fresh 256-bit DEK &amp; 96-bit nonce encrypt payload</div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>2. ML-KEM-768</strong>FIPS 203 encapsulates per-recipient secret</div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>3. HKDF-SHA256</strong>Derives context-bound KEK from secret</div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>4. Key Wrapping</strong>DEK wrapped with separate AES-GCM nonce</div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>5. ML-DSA-65</strong>FIPS 204 signs metadata &amp; ciphertext hash</div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="pipeline-step"><strong>6. Verify &amp; Gate</strong>Authz + signature checked before decrypt</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="pq-card h-100">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Recent Documents</h2>
+                <a asp-page="@(Model.CanUpload ? "/Documents/Index" : "/Documents/SharedWithMe")" class="small text-primary-teal text-decoration-none fw-medium">View all →</a>
+            </div>
+            @if (Model.RecentDocuments.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-folder2"></i>
+                    <p class="mb-2">No encrypted documents available yet.</p>
+                    @if (Model.CanUpload)
+                    {
+                        <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">Upload your first document</a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div tabindex="0" role="region" aria-label="Recent documents" class="table-wrapper">
+                    <table class="pq-table">
+                        <thead>
+                            <tr>
+                                <th>Document</th>
+                                <th>Category</th>
+                                <th>Version</th>
+                                <th>Updated (UTC)</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var doc in Model.RecentDocuments)
+                            {
+                                <tr>
+                                    <th>
+                                        <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="text-decoration-none text-dark fw-semibold">@doc.Title</a>
+                                        <div class="small text-muted">@doc.OriginalFileName (@doc.OriginalSizeBytes.ToString("N0") B)</div>
+                                    </th>
+                                    <td><span class="pq-badge pq-badge-neutral">@doc.Category</span></td>
+                                    <td><span class="mono-code">v@doc.VersionNumber</span></td>
+                                    <td class="small text-muted">@doc.UpdatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td class="text-end">
+                                        <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="btn btn-sm btn-outline-primary">Open</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="pq-card h-100">
+            <div class="pq-card-header">
+                <h2 class="h6 mb-0 fw-semibold">Recent Security Events</h2>
+                <a asp-page="/Audit/Index" class="small text-primary-teal text-decoration-none fw-medium">Audit log →</a>
+            </div>
+            @if (Model.RecentEvents.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-journal-text"></i>
+                    <p class="mb-0">No security events recorded yet.</p>
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var ev in Model.RecentEvents)
+                    {
+                        <div class="list-group-item px-3 py-2">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="mono-code" style="font-size: 0.72rem;">@ev.EventType</span>
+                                <span class="pq-badge @(ev.Outcome == AuditOutcome.Success ? "pq-badge-success" : ev.Outcome == AuditOutcome.Denied ? "pq-badge-warning" : "pq-badge-danger")">@ev.Outcome</span>
+                            </div>
+                            <div class="small text-dark mt-1">@ev.Details</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">@ev.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
