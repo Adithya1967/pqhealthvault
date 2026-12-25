@@ -1,0 +1,24 @@
+services:
+  pqhealthvault:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Data Source=/data/db/pqhealthvault.db
+      - Storage__EncryptedFilesPath=/data/encrypted
+      - Security__KeyStorePath=/data/keystore
+      - Security__DataProtectionKeysPath=/data/dataprotection
+      # Optional: provide a 32-byte Base64 master key via environment variable / secrets manager.
+      # If unset, the app generates and persists one in /data/keystore/master.key on first run.
+      # - Security__MasterKeyBase64=${PQHV_MASTER_KEY_BASE64}
+      - Security__SeedDemoData=false
+    volumes:
+      - pqhv_data:/data
+    restart: unless-stopped
+
+volumes:
+  pqhv_data:
