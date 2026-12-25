@@ -3,7 +3,6 @@
 **Team No.:** 355 (`TEAMNO355`)  
 **Institution:** Saveetha Engineering College, Department of Computer Science and Engineering  
 **Team Members:** Adithya Sivakumar (212224040013), Dheebash Sai R (212224040075), Hemanth Kumar S (212224040115)  
-**Guide:** Dr. Caleb Daniel R  
 
 > **Academic Prototype Notice:** This application is an educational proof-of-concept using **synthetic healthcare documents only**. It is **not** a zero-knowledge platform, production hospital information system, or clinically/HIPAA-certified system.
 
