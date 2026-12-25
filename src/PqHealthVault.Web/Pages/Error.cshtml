@@ -1,20 +1,20 @@
 @page
 @model PqHealthVault.Web.Pages.ErrorModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Server Error";
 }
 
-<div class="pq-card auth-wide">
-    <div class="pq-card-body text-center py-5">
-        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 2.5rem;"></i>
-        <h1 class="h4 mt-3 fw-semibold">An unexpected error occurred</h1>
-        <p class="text-muted mb-3">
-            The request could not be completed safely. No sensitive cryptographic material or medical data was exposed.
-        </p>
-        @if (Model.ShowRequestId)
-        {
-            <p class="small text-muted">Reference ID: <span class="mono-code">@Model.RequestId</span></p>
-        }
-        <a asp-page="/Index" class="btn btn-primary mt-2">Return to Dashboard</a>
+<div class="empty-state" style="max-width:520px;margin:48px auto;background:var(--pv-surface);border:1px solid var(--pv-border);border-radius:var(--radius-md);">
+    <div class="empty-icon" style="color:var(--pv-danger);">@PvIcons.Svg("shield-alert", 36)</div>
+    <h1 class="section-title" style="margin-bottom:8px;">Something went wrong</h1>
+    <p>
+        The request could not be completed safely. No sensitive cryptographic material or protected document content was exposed.
+    </p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-xs text-muted">Reference ID: <span class="mono-sm">@Model.RequestId</span></p>
+    }
+    <div class="row-flex" style="justify-content:center;margin-top:20px;">
+        <a asp-page="/Index" class="btn-pv btn-pv-primary">Return to Dashboard</a>
     </div>
 </div>

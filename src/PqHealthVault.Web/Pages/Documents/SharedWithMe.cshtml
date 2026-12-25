@@ -4,91 +4,113 @@
     ViewData["Title"] = "Shared With Me";
 }
 
-<div class="mb-3">
-    <h1 class="h4 fw-bold mb-1">Shared With Me</h1>
-    <p class="small text-muted mb-0">Documents shared with your account via recipient-specific ML-KEM-768 encapsulated keys. Downloads verify ML-DSA-65 before decryption.</p>
+<div class="page-header no-border">
+    <div>
+        <h1 class="page-title">Shared with me</h1>
+        <p class="page-subtitle">Document versions shared with your account. Each link opens the exact authorized version.</p>
+    </div>
 </div>
 
-<div class="pq-card">
-    @if (Model.Shares.Count == 0)
-    {
-        <div class="empty-state">
-            <i class="bi bi-inbox"></i>
-            <h2 class="h6 fw-semibold text-dark">Nothing shared with you yet</h2>
-            <p class="small mb-0">When a Doctor or Lab Staff member shares an encrypted document with you, it will appear here.</p>
-        </div>
-    }
-    else
-    {
-        <div tabindex="0" role="region" aria-label="Documents shared with me" class="table-wrapper">
-            <table class="pq-table">
-                <thead>
-                    <tr>
-                        <th>Document &amp; File</th>
-                        <th>Shared By</th>
-                        <th>Version</th>
-                        <th>Granted (UTC)</th>
-                        <th>Status</th>
-                        <th class="text-end">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var s in Model.Shares)
-                    {
-                        var isExpired = s.Status == ShareStatus.Active && s.ExpiresAtUtc.HasValue && s.ExpiresAtUtc <= DateTime.UtcNow;
-                        var isUsable = s.Status == ShareStatus.Active && !isExpired && s.RecipientKeyRecord.IsActive;
-                        <tr>
-                            <th>
-                                <div class="fw-semibold">@s.Document.Title</div>
-                                <div class="small text-muted">@s.DocumentVersion.OriginalFileName (@s.DocumentVersion.OriginalSizeBytes.ToString("N0") B)</div>
-                                @if (!string.IsNullOrWhiteSpace(s.Notes))
-                                {
-                                    <div class="text-muted" style="font-size: 0.74rem;">Note: @s.Notes</div>
-                                }
-                            </th>
-                            <td class="small">
-                                <div>@s.GrantedByUser.FullName</div>
-                                <div class="text-muted" style="font-size: 0.73rem;">@s.GrantedByUser.Email</div>
-                            </td>
-                            <td><span class="mono-code">v@s.DocumentVersion.VersionNumber</span></td>
-                            <td class="small text-muted">
-                                @s.GrantedAtUtc.ToString("yyyy-MM-dd HH:mm")
-                                @if (s.ExpiresAtUtc.HasValue)
-                                {
-                                    <div style="font-size: 0.72rem;">Exp: @s.ExpiresAtUtc.Value.ToString("yyyy-MM-dd")</div>
-                                }
-                            </td>
-                            <td>
-                                @if (isUsable)
-                                {
-                                    <span class="pq-badge pq-badge-success">Active</span>
-                                }
-                                else if (isExpired)
-                                {
-                                    <span class="pq-badge pq-badge-warning">Expired</span>
-                                }
-                                else
-                                {
-                                    <span class="pq-badge pq-badge-danger">Revoked</span>
-                                }
-                            </td>
-                            <td class="text-end text-nowrap">
-                                @if (isUsable)
-                                {
-                                    <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="btn btn-sm btn-outline-primary">Details</a>
-                                    <a asp-page="/Documents/Download" asp-route-versionId="@s.DocumentVersionId" class="btn btn-sm btn-primary">
-                                        <i class="bi bi-download me-1"></i>Download
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="small text-muted">Access blocked</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+<div class="pv-tabs" role="tablist" aria-label="Shared document status">
+    <a class="pv-tab @(Model.Tab == "available" ? "active" : "")" asp-page="/Documents/SharedWithMe" asp-route-tab="available" asp-route-sort="@Model.Sort">Available <span class="text-muted tabular">(@Model.AvailableCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "all" ? "active" : "")" asp-page="/Documents/SharedWithMe" asp-route-tab="all" asp-route-sort="@Model.Sort">All records <span class="text-muted tabular">(@Model.AllCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "expired" ? "active" : "")" asp-page="/Documents/SharedWithMe" asp-route-tab="expired" asp-route-sort="@Model.Sort">Expired <span class="text-muted tabular">(@Model.ExpiredCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "revoked" ? "active" : "")" asp-page="/Documents/SharedWithMe" asp-route-tab="revoked" asp-route-sort="@Model.Sort">Revoked <span class="text-muted tabular">(@Model.RevokedCount)</span></a>
 </div>
+
+<form method="get" class="toolbar">
+    <input type="hidden" name="tab" value="@Model.Tab" />
+    <div class="search-box">
+        @PvIcons.Svg("search", 15)
+        <input type="search" class="pv-input" placeholder="Search document or owner..." aria-label="Search shared documents" data-table-search="sharedTable" />
+    </div>
+    <div class="row-flex">
+        <select name="sort" class="pv-select pv-select-sm" style="width:auto;" aria-label="Sort shared documents" onchange="this.form.submit()">
+            <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
+            <option value="oldest" selected="@(Model.Sort == "oldest")">Oldest first</option>
+            <option value="title" selected="@(Model.Sort == "title")">Title (A–Z)</option>
+        </select>
+    </div>
+</form>
+
+@if (Model.Shares.Count == 0)
+{
+    <div class="pv-panel empty-state">
+        <div class="empty-icon">@PvIcons.Svg("inbox", 28)</div>
+        <h3>No documents in this view</h3>
+        <p>When an owner grants you access to a document version, it will appear under <strong>Available</strong>.</p>
+    </div>
+}
+else
+{
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Documents shared with me">
+        <table class="pv-table" id="sharedTable">
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Shared by</th>
+                    <th>Version</th>
+                    <th>Expiry</th>
+                    <th>Status</th>
+                    <th class="align-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Shares)
+                {
+                    var isExpired = s.Status == ShareStatus.Active && s.ExpiresAtUtc.HasValue && s.ExpiresAtUtc <= DateTime.UtcNow;
+                    var isUsable = s.Status == ShareStatus.Active && !isExpired && s.RecipientKeyRecord.IsActive;
+                    var detailsUrl = isUsable ? Url.Page("/Documents/Details", new { id = s.DocumentId, versionId = s.DocumentVersionId }) : null;
+                    <tr data-href="@detailsUrl" data-search-row data-search-text="@s.Document.Title @s.GrantedByUser.FullName @s.GrantedByUser.Email">
+                        <th>
+                            <div class="doc-cell">
+                                <span class="doc-file-icon">@PvIcons.Svg(isUsable ? PvIcons.FileIconName(s.DocumentVersion.SafeFileExtension) : "lock", 16)</span>
+                                <div style="min-width:0;">
+                                    @if (isUsable)
+                                    {
+                                        <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="doc-title-link">@s.Document.Title</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary fw-medium">@s.Document.Title</span>
+                                    }
+                                    <div class="text-xs text-muted tabular">@s.DocumentVersion.OriginalFileName · @PvFormat.Bytes(s.DocumentVersion.OriginalSizeBytes)</div>
+                                </div>
+                            </div>
+                        </th>
+                        <td>
+                            <div class="text-small">@s.GrantedByUser.FullName</div>
+                            <div class="text-xs text-muted">@s.GrantedByUser.Email</div>
+                        </td>
+                        <td><span class="mono-sm">v@(s.DocumentVersion.VersionNumber)</span></td>
+                        <td class="text-xs text-secondary tabular">@PvFormat.UtcDate(s.ExpiresAtUtc)</td>
+                        <td>
+                            @if (isUsable)
+                            {
+                                <span class="status-label status-success"><span class="status-dot"></span>Active</span>
+                            }
+                            else if (isExpired)
+                            {
+                                <span class="status-label status-warning"><span class="status-dot"></span>Expired</span>
+                            }
+                            else
+                            {
+                                <span class="status-label status-danger"><span class="status-dot"></span>Revoked</span>
+                            }
+                        </td>
+                        <td class="align-right" style="white-space:nowrap;">
+                            @if (isUsable)
+                            {
+                                <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="btn-pv btn-pv-neutral btn-pv-sm">Open</a>
+                            }
+                            else
+                            {
+                                <span class="status-label status-neutral">@PvIcons.Svg("lock", 13)<span>Unavailable</span></span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -24,10 +24,10 @@ public class IndexModel : PageModel
     public string DisplayRole { get; set; } = string.Empty;
     public bool CanUpload { get; set; }
 
-    public int OwnedDocumentCount { get; set; }
-    public int TotalVersionCount { get; set; }
-    public int ActiveShareCount { get; set; }
-    public int SharedWithMeCount { get; set; }
+    public int PrimaryDocumentCount { get; set; }
+    public int PrimaryVersionCount { get; set; }
+    public int OutgoingActiveShareCount { get; set; }
+    public int IncomingActiveShareCount { get; set; }
     public int ActiveKeyPairCount { get; set; }
     public int SecurityEventCount { get; set; }
     public int DeniedOrFailedEventCount { get; set; }
@@ -35,7 +35,7 @@ public class IndexModel : PageModel
     public List<RecentDocItem> RecentDocuments { get; set; } = [];
     public List<AuditLog> RecentEvents { get; set; } = [];
 
-    public sealed record RecentDocItem(Guid DocumentId, string Title, string Category, int VersionNumber, string OriginalFileName, long OriginalSizeBytes, DateTime UpdatedAtUtc);
+    public sealed record RecentDocItem(Guid DocumentId, Guid VersionId, string Title, string Category, int VersionNumber, string OriginalFileName, long OriginalSizeBytes, DateTime UpdatedAtUtc, DateTime? ExpiresAtUtc = null);
 
     public async Task OnGetAsync()
     {
@@ -53,12 +53,37 @@ public class IndexModel : PageModel
 
         DateTime now = DateTime.UtcNow;
 
-        OwnedDocumentCount = await _db.Documents.CountAsync(d => d.OwnerId == user.Id);
-        TotalVersionCount = await _db.DocumentVersions.CountAsync(v => v.Document.OwnerId == user.Id);
-        ActiveShareCount = await _db.SharePermissions.CountAsync(s =>
-            s.GrantedByUserId == user.Id && s.Status == ShareStatus.Active && (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now));
-        SharedWithMeCount = await _db.SharePermissions.CountAsync(s =>
-            s.RecipientUserId == user.Id && s.Status == ShareStatus.Active && (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now));
+        OutgoingActiveShareCount = await _db.SharePermissions.CountAsync(s =>
+            s.GrantedByUserId == user.Id &&
+            s.Status == ShareStatus.Active &&
+            (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now) &&
+            s.RecipientKeyRecord.IsActive);
+
+        var activeIncomingQuery = _db.SharePermissions.AsNoTracking()
+            .Where(s =>
+                s.RecipientUserId == user.Id &&
+                s.Status == ShareStatus.Active &&
+                (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now) &&
+                s.RecipientKeyRecord.IsActive);
+
+        IncomingActiveShareCount = await activeIncomingQuery.CountAsync();
+
+        if (CanUpload)
+        {
+            PrimaryDocumentCount = await _db.Documents.CountAsync(d => d.OwnerId == user.Id);
+            PrimaryVersionCount = await _db.DocumentVersions.CountAsync(v => v.Document.OwnerId == user.Id);
+        }
+        else
+        {
+            var ownedDocIds = await _db.Documents.Where(d => d.OwnerId == user.Id).Select(d => d.Id).ToListAsync();
+            var sharedDocIds = await activeIncomingQuery.Select(s => s.DocumentId).Distinct().ToListAsync();
+            PrimaryDocumentCount = ownedDocIds.Union(sharedDocIds).Count();
+
+            var ownedVerIds = await _db.DocumentVersions.Where(v => v.Document.OwnerId == user.Id).Select(v => v.Id).ToListAsync();
+            var sharedVerIds = await activeIncomingQuery.Select(s => s.DocumentVersionId).Distinct().ToListAsync();
+            PrimaryVersionCount = ownedVerIds.Union(sharedVerIds).Count();
+        }
+
         ActiveKeyPairCount = await _db.UserCryptoKeys.CountAsync(k => k.UserId == user.Id && k.IsActive);
 
         if (isAdmin)
@@ -89,7 +114,9 @@ public class IndexModel : PageModel
                 .OrderByDescending(d => d.UpdatedAtUtc)
                 .Take(6)
                 .Select(d => new RecentDocItem(
-                    d.Id, d.Title, d.Category, d.CurrentVersionNumber,
+                    d.Id,
+                    d.Versions.OrderByDescending(v => v.VersionNumber).Select(v => v.Id).FirstOrDefault(),
+                    d.Title, d.Category, d.CurrentVersionNumber,
                     d.Versions.OrderByDescending(v => v.VersionNumber).Select(v => v.OriginalFileName).FirstOrDefault() ?? "",
                     d.Versions.OrderByDescending(v => v.VersionNumber).Select(v => v.OriginalSizeBytes).FirstOrDefault(),
                     d.UpdatedAtUtc))
@@ -97,13 +124,12 @@ public class IndexModel : PageModel
         }
         else
         {
-            RecentDocuments = await _db.SharePermissions.AsNoTracking()
-                .Where(s => s.RecipientUserId == user.Id && s.Status == ShareStatus.Active && (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now))
+            RecentDocuments = await activeIncomingQuery
                 .OrderByDescending(s => s.GrantedAtUtc)
                 .Take(6)
                 .Select(s => new RecentDocItem(
-                    s.DocumentId, s.Document.Title, s.Document.Category, s.DocumentVersion.VersionNumber,
-                    s.DocumentVersion.OriginalFileName, s.DocumentVersion.OriginalSizeBytes, s.GrantedAtUtc))
+                    s.DocumentId, s.DocumentVersionId, s.Document.Title, s.Document.Category, s.DocumentVersion.VersionNumber,
+                    s.DocumentVersion.OriginalFileName, s.DocumentVersion.OriginalSizeBytes, s.GrantedAtUtc, s.ExpiresAtUtc))
                 .ToListAsync();
         }
     }

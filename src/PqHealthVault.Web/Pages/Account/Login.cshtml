@@ -1,70 +1,65 @@
 @page
 @model PqHealthVault.Web.Pages.Account.LoginModel
 @{
-    ViewData["Title"] = "Sign In";
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign in";
 }
 
-<div class="auth-wrapper">
-    <div class="text-center mb-4">
-        <div class="brand-icon mx-auto mb-2" style="width: 48px; height: 48px; font-size: 1.4rem;">
-            <i class="bi bi-shield-lock-fill"></i>
-        </div>
-        <h1 class="h4 fw-bold mb-1">PqHealthVault Portal</h1>
-        <p class="text-muted small mb-0">Post-Quantum Secure Healthcare File Storage &amp; Sharing</p>
+<div class="auth-form-inner">
+    <div style="margin-bottom:28px;">
+        <h1 class="page-title">Sign in</h1>
+        <p class="page-subtitle">Access your encrypted healthcare workspace.</p>
     </div>
 
-    <div class="pq-card">
-        <div class="pq-card-header">
-            <h2 class="h6 mb-0 fw-semibold">Sign in to your account</h2>
-            <span class="pq-badge pq-badge-teal">FIPS 203 / 204</span>
+    <form method="post" data-show-loading class="stack-md">
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+        <div class="field">
+            <label asp-for="Input.Email" class="field-label">Email address</label>
+            <input asp-for="Input.Email" class="pv-input" autocomplete="username" required placeholder="name@pqhealth.local" />
+            <span asp-validation-for="Input.Email" class="field-error"></span>
         </div>
-        <div class="pq-card-body">
-            <form method="post" data-show-loading>
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2" role="alert"></div>
 
-                <div class="mb-3">
-                    <label asp-for="Input.Email" class="form-label fw-medium small"></label>
-                    <input asp-for="Input.Email" class="form-control" autocomplete="username" required placeholder="name@pqhealth.local" />
-                    <span asp-validation-for="Input.Email" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="Input.Password" class="form-label fw-medium small"></label>
-                    <input asp-for="Input.Password" class="form-control" autocomplete="current-password" required />
-                    <span asp-validation-for="Input.Password" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3 form-check">
-                    <input asp-for="Input.RememberMe" class="form-check-input" />
-                    <label asp-for="Input.RememberMe" class="form-check-label small">Keep me signed in on this device</label>
-                </div>
-
-                <button type="submit" class="btn btn-primary w-100" data-loading-text="Authenticating...">
-                    <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+        <div class="field">
+            <label asp-for="Input.Password" class="field-label">Password</label>
+            <div class="password-field">
+                <input asp-for="Input.Password" id="loginPassword" class="pv-input" autocomplete="current-password" required />
+                <button type="button" class="password-toggle" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false">
+                    @PvIcons.Svg("eye", 16)
                 </button>
-            </form>
-
-            <hr class="my-3" />
-            <div class="text-center small text-muted">
-                Don't have an account? <a asp-page="/Account/Register" class="fw-semibold text-primary-teal text-decoration-none">Create an account</a>
             </div>
+            <span asp-validation-for="Input.Password" class="field-error"></span>
         </div>
+
+        <label class="pv-checkbox">
+            <input asp-for="Input.RememberMe" />
+            <span>Keep me signed in on this device</span>
+        </label>
+
+        <button type="submit" class="btn-pv btn-pv-primary" style="width:100%;height:42px;" data-loading-text="Signing in...">
+            Sign in
+        </button>
+    </form>
+
+    <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--pv-border);font-size:13px;color:var(--pv-text-secondary);">
+        Don't have an account? <a asp-page="/Account/Register" class="fw-medium">Create an account</a>
     </div>
 
     @if (Model.ShowDemoHint)
     {
-        <div class="pq-card mt-3">
-            <div class="pq-card-body py-2 px-3 small">
-                <div class="fw-semibold text-dark mb-1"><i class="bi bi-info-circle me-1 text-primary-teal"></i>Seeded Synthetic Demo Accounts (Dev Mode)</div>
-                <div class="text-muted">Password: <span class="mono-code">PqDemo!2026</span> (override via <span class="mono-code">Security__DemoPassword</span>)</div>
-                <div class="mt-1 d-flex flex-wrap gap-1">
-                    <span class="pq-badge pq-badge-neutral">doctor@pqhealth.local</span>
-                    <span class="pq-badge pq-badge-neutral">lab@pqhealth.local</span>
-                    <span class="pq-badge pq-badge-neutral">recipient@pqhealth.local</span>
-                    <span class="pq-badge pq-badge-neutral">admin@pqhealth.local</span>
+        <details class="pv-disclosure" style="margin-top:20px;">
+            <summary>
+                <span>Development demo accounts</span>
+                @PvIcons.Svg("chevron-down", 15)
+            </summary>
+            <div class="disclosure-body stack-sm">
+                <div>Password: <span class="mono-sm">PqDemo!2026</span></div>
+                <div class="mono" style="font-size:12px;color:var(--pv-text);">
+                    doctor@pqhealth.local · lab@pqhealth.local<br />
+                    recipient@pqhealth.local · admin@pqhealth.local
                 </div>
             </div>
-        </div>
+        </details>
     }
 </div>
 

@@ -16,13 +16,15 @@ public class UploadModel : PageModel
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IDocumentService _docService;
+    private readonly IAuditService _audit;
     private readonly IConfiguration _config;
 
-    public UploadModel(ApplicationDbContext db, UserManager<ApplicationUser> userManager, IDocumentService docService, IConfiguration config)
+    public UploadModel(ApplicationDbContext db, UserManager<ApplicationUser> userManager, IDocumentService docService, IAuditService audit, IConfiguration config)
     {
         _db = db;
         _userManager = userManager;
         _docService = docService;
+        _audit = audit;
         _config = config;
     }
 
@@ -51,9 +53,23 @@ public class UploadModel : PageModel
         if (ExistingDocumentId.HasValue)
         {
             var user = await _userManager.GetUserAsync(User);
+            if (user is null) return Challenge();
             var doc = await _db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == ExistingDocumentId.Value);
-            if (doc is null || user is null || doc.OwnerId != user.Id)
+            if (doc is null) return NotFound();
+            if (doc.OwnerId != user.Id)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                await _audit.LogAsync(
+                    AuditEventTypes.UnauthorizedAccessDenied,
+                    AuditOutcome.Denied,
+                    $"Denied new version upload page for document {doc.Id}: requester is not the document owner.",
+                    userId: user.Id,
+                    userEmail: user.Email,
+                    userRole: roles.FirstOrDefault(),
+                    documentId: doc.Id,
+                    ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString());
                 return Forbid();
+            }
             ExistingDocumentTitle = doc.Title;
             Title = doc.Title;
         }

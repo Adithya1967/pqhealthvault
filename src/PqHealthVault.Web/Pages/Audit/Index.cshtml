@@ -4,92 +4,181 @@
     ViewData["Title"] = "Audit Logs";
 }
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="page-header">
     <div>
-        <h1 class="h4 fw-bold mb-1">Security Audit Logs</h1>
-        <p class="small text-muted mb-0">
-            @(Model.IsAdmin ? "Viewing system-wide security events (Administrators cannot decrypt documents they do not own)." : "Viewing events for your account and documents you own.")
-            No plaintext files, private keys, DEKs, or shared secrets are ever logged.
+        <h1 class="page-title">Audit logs</h1>
+        <p class="page-subtitle">
+            @(Model.IsAdmin
+                ? "Read-only system-wide security events. Administrators do not receive automatic decryption access."
+                : "Read-only activity for your account and documents you own.")
+            No plaintext files, private keys, or DEKs are ever recorded.
         </p>
     </div>
 </div>
 
-<div class="pq-card mb-3">
-    <div class="pq-card-body py-2">
-        <form method="get" class="row g-2 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Event Type</label>
-                <select name="eventType" class="form-select form-select-sm">
-                    <option value="">All event types</option>
-                    @foreach (var et in Model.EventTypes)
-                    {
-                        <option value="@et" selected="@(Model.EventType == et)">@et</option>
-                    }
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-1">Outcome</label>
-                <select name="outcome" class="form-select form-select-sm">
-                    <option value="">All outcomes</option>
-                    <option value="Success" selected="@(Model.Outcome == "Success")">Success</option>
-                    <option value="Denied" selected="@(Model.Outcome == "Denied")">Denied</option>
-                    <option value="Failed" selected="@(Model.Outcome == "Failed")">Failed</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
-                <a asp-page="/Audit/Index" class="btn btn-outline-secondary btn-sm">Reset</a>
-            </div>
-        </form>
+<!-- Consolidated Summary Strip -->
+<div class="stat-strip" role="region" aria-label="Audit event totals">
+    <div class="stat-cell">
+        <div class="stat-label">Total events</div>
+        <div class="stat-value">@Model.TotalCount</div>
+        <div class="stat-note">Authorized scope</div>
+    </div>
+    <div class="stat-cell">
+        <div class="stat-label">Successful</div>
+        <div class="stat-value" style="color:var(--pv-success);">@Model.SuccessCount</div>
+        <div class="stat-note">Completed normally</div>
+    </div>
+    <div class="stat-cell">
+        <div class="stat-label">Denied</div>
+        <div class="stat-value" style="color:var(--pv-warning);">@Model.DeniedCount</div>
+        <div class="stat-note">Blocked by server policy</div>
+    </div>
+    <div class="stat-cell">
+        <div class="stat-label">Failed</div>
+        <div class="stat-value" style="color:var(--pv-danger);">@Model.FailedCount</div>
+        <div class="stat-note">Validation or integrity</div>
     </div>
 </div>
 
-<div class="pq-card">
-    @if (Model.Logs.Count == 0)
-    {
-        <div class="empty-state">
-            <i class="bi bi-journal-check"></i>
-            <p class="mb-0">No audit events match the selected filters.</p>
-        </div>
-    }
-    else
-    {
-        <div tabindex="0" role="region" aria-label="Security audit log entries" class="table-wrapper">
-            <table class="pq-table">
-                <thead>
+<!-- Filters -->
+<form method="get" class="toolbar" style="align-items:flex-end;" aria-label="Filter audit logs">
+    <div class="search-box">
+        @PvIcons.Svg("search", 15)
+        <input type="search" name="q" value="@Model.Query" class="pv-input" placeholder="Search details, event, or email..." aria-label="Search audit logs" />
+    </div>
+    <div class="row-flex">
+        <select name="eventType" class="pv-select pv-select-sm" style="width:auto;" aria-label="Event type">
+            <option value="">All event types</option>
+            @foreach (var et in Model.EventTypes)
+            {
+                <option value="@et" selected="@(Model.EventType == et)">@PvFormat.EventName(et)</option>
+            }
+        </select>
+        <select name="outcome" class="pv-select pv-select-sm" style="width:auto;" aria-label="Outcome">
+            <option value="">All outcomes</option>
+            <option value="Success" selected="@(Model.Outcome == "Success")">Success</option>
+            <option value="Denied" selected="@(Model.Outcome == "Denied")">Denied</option>
+            <option value="Failed" selected="@(Model.Outcome == "Failed")">Failed</option>
+        </select>
+        <input type="date" name="fromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="pv-input pv-input-sm" style="width:auto;" aria-label="From date (UTC)" />
+        <input type="date" name="toDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="pv-input pv-input-sm" style="width:auto;" aria-label="To date (UTC)" />
+        <button type="submit" class="btn-pv btn-pv-primary btn-pv-sm">Apply</button>
+        <a asp-page="/Audit/Index" class="btn-pv btn-pv-neutral btn-pv-sm">Reset</a>
+    </div>
+</form>
+
+@if (Model.Logs.Count == 0)
+{
+    <div class="pv-panel empty-state">
+        <div class="empty-icon">@PvIcons.Svg("activity", 28)</div>
+        <h3>No audit events found</h3>
+        <p>No security events match your current filters.</p>
+    </div>
+}
+else
+{
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Security audit log entries">
+        <table class="pv-table">
+            <thead>
+                <tr>
+                    <th style="width:36px;"><span class="sr-only">Expand</span></th>
+                    <th>Event</th>
+                    <th>Actor</th>
+                    <th>Document</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Outcome</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model.Logs)
+                {
+                    var detailId = $"audit-det-{log.Id}";
+                    var cls = log.Outcome == AuditOutcome.Success ? "status-success"
+                        : log.Outcome == AuditOutcome.Denied ? "status-warning"
+                        : "status-danger";
                     <tr>
-                        <th>Timestamp (UTC)</th>
-                        <th>Event Type</th>
-                        <th>Outcome</th>
-                        <th>Actor / Role</th>
-                        <th>Details</th>
-                        <th>Duration</th>
+                        <td>
+                            <button type="button" class="btn-pv btn-pv-ghost btn-pv-icon" style="width:26px;height:26px;" data-expand-target="@detailId" aria-expanded="false" aria-controls="@detailId" aria-label="Toggle technical details for event @log.Id">
+                                @PvIcons.Svg("chevron-right", 14)
+                            </button>
+                        </td>
+                        <th class="fw-medium text-small">@PvFormat.EventName(log.EventType)</th>
+                        <td class="text-small">
+                            <div>@(log.UserEmail ?? log.UserId ?? "system")</div>
+                            @if (!string.IsNullOrEmpty(log.UserRole))
+                            {
+                                <div class="text-xs text-muted">@UserRoles.GetDisplayName(log.UserRole)</div>
+                            }
+                        </td>
+                        <td class="text-xs">
+                            @if (log.DocumentId.HasValue)
+                            {
+                                <span class="mono-sm">@log.DocumentId.Value.ToString("N")[..10]…</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td class="text-xs text-secondary tabular" style="white-space:nowrap;">@PvFormat.Utc(log.CreatedAtUtc, includeSeconds: true)</td>
+                        <td><span class="status-label @cls"><span class="status-dot"></span>@log.Outcome</span></td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var log in Model.Logs)
-                    {
-                        <tr>
-                            <td class="small text-nowrap text-muted">@log.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                            <td><span class="mono-code" style="font-size: 0.72rem;">@log.EventType</span></td>
-                            <td>
-                                <span class="pq-badge @(log.Outcome == AuditOutcome.Success ? "pq-badge-success" : log.Outcome == AuditOutcome.Denied ? "pq-badge-warning" : "pq-badge-danger")">
-                                    @log.Outcome
-                                </span>
-                            </td>
-                            <td class="small">
-                                <div>@(log.UserEmail ?? log.UserId ?? "system")</div>
-                                @if (!string.IsNullOrEmpty(log.UserRole))
+                    <tr id="@detailId" class="expand-detail-row">
+                        <td colspan="6">
+                            <dl class="kv-list" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                                <div class="kv-item">
+                                    <dt>Event code</dt>
+                                    <dd><span class="mono-sm">@log.EventType</span></dd>
+                                </div>
+                                <div class="kv-item">
+                                    <dt>Exact timestamp</dt>
+                                    <dd class="mono" style="font-size:12px;">@log.CreatedAtUtc.ToString("O")</dd>
+                                </div>
+                                <div class="kv-item">
+                                    <dt>Duration</dt>
+                                    <dd class="mono" style="font-size:12px;">@(log.DurationMs.HasValue ? $"{log.DurationMs.Value:F2} ms" : "—")</dd>
+                                </div>
+                                <div class="kv-item full">
+                                    <dt>Details</dt>
+                                    <dd class="text-small text-secondary">@log.Details</dd>
+                                </div>
+                                @if (log.DocumentId.HasValue || log.DocumentVersionId.HasValue || !string.IsNullOrEmpty(log.IpAddress))
                                 {
-                                    <div class="text-muted" style="font-size: 0.72rem;">@UserRoles.GetDisplayName(log.UserRole)</div>
+                                    <div class="kv-item">
+                                        <dt>Document ID</dt>
+                                        <dd><span class="mono-sm">@(log.DocumentId?.ToString() ?? "—")</span></dd>
+                                    </div>
+                                    <div class="kv-item">
+                                        <dt>Version ID</dt>
+                                        <dd><span class="mono-sm">@(log.DocumentVersionId?.ToString() ?? "—")</span></dd>
+                                    </div>
+                                    <div class="kv-item">
+                                        <dt>Source IP</dt>
+                                        <dd><span class="mono-sm">@(log.IpAddress ?? "—")</span></dd>
+                                    </div>
                                 }
-                            </td>
-                            <td class="small">@log.Details</td>
-                            <td class="small text-muted text-nowrap">@(log.DurationMs.HasValue ? $"{log.DurationMs.Value:F2} ms" : "—")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            </dl>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="row-between" style="margin-top:16px;">
+            <span class="text-xs text-muted tabular">Page @Model.PageNumber of @Model.TotalPages (@Model.FilteredCount events)</span>
+            <div class="row-flex">
+                @if (Model.PageNumber > 1)
+                {
+                    <a class="btn-pv btn-pv-neutral btn-pv-sm" asp-page="/Audit/Index" asp-route-pageNumber="@(Model.PageNumber - 1)" asp-route-eventType="@Model.EventType" asp-route-outcome="@Model.Outcome" asp-route-q="@Model.Query" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")">Previous</a>
+                }
+                @if (Model.PageNumber < Model.TotalPages)
+                {
+                    <a class="btn-pv btn-pv-neutral btn-pv-sm" asp-page="/Audit/Index" asp-route-pageNumber="@(Model.PageNumber + 1)" asp-route-eventType="@Model.EventType" asp-route-outcome="@Model.Outcome" asp-route-q="@Model.Query" asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")">Next</a>
+                }
+            </div>
         </div>
     }
-</div>
+}

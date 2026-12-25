@@ -4,83 +4,157 @@
     ViewData["Title"] = "My Documents";
 }
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="page-header no-border">
     <div>
-        <h1 class="h4 fw-bold mb-1">My Encrypted Documents</h1>
-        <p class="small text-muted mb-0">Each version is stored once as AES-256-GCM ciphertext outside <span class="mono-code">wwwroot</span> and signed with ML-DSA-65.</p>
+        <h1 class="page-title">My documents</h1>
+        <p class="page-subtitle">Encrypted documents owned by your account. Click any document to inspect details, versions, or sharing.</p>
     </div>
-    <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">
-        <i class="bi bi-cloud-arrow-up me-1"></i>Upload Document
+    <div class="page-actions">
+        <a asp-page="/Documents/Upload" class="btn-pv btn-pv-primary">
+            @PvIcons.Svg("upload", 16)<span>Upload document</span>
+        </a>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="pv-tabs" role="tablist" aria-label="Document scope">
+    <a class="pv-tab @(Model.Tab != "shared" ? "active" : "")" asp-page="/Documents/Index" asp-route-tab="all" asp-route-category="@Model.Category" asp-route-sort="@Model.Sort">
+        All documents <span class="text-muted tabular">(@Model.AllCount)</span>
+    </a>
+    <a class="pv-tab @(Model.Tab == "shared" ? "active" : "")" asp-page="/Documents/Index" asp-route-tab="shared" asp-route-category="@Model.Category" asp-route-sort="@Model.Sort">
+        Shared by me <span class="text-muted tabular">(@Model.SharedCount)</span>
     </a>
 </div>
 
-<div class="pq-card">
-    @if (Model.Documents.Count == 0)
-    {
-        <div class="empty-state">
-            <i class="bi bi-file-earmark-lock"></i>
-            <h2 class="h6 fw-semibold text-dark">No documents uploaded yet</h2>
-            <p class="small mb-3">Upload a synthetic medical report, CSV, PDF, or diagnostic image to encrypt and sign it.</p>
-            <a asp-page="/Documents/Upload" class="btn btn-primary btn-sm">Upload First Document</a>
-        </div>
-    }
-    else
-    {
-        <div tabindex="0" role="region" aria-label="My encrypted documents" class="table-wrapper">
-            <table class="pq-table">
-                <thead>
-                    <tr>
-                        <th>Title &amp; File</th>
-                        <th>Category</th>
-                        <th>Current Ver</th>
-                        <th>Size (Plain → Cipher + Meta)</th>
-                        <th>Active Shares</th>
-                        <th>Updated (UTC)</th>
-                        <th class="text-end">Actions</th>
+<!-- Search / Category / Sort Toolbar -->
+<form method="get" class="toolbar" aria-label="Filter documents">
+    <input type="hidden" name="tab" value="@Model.Tab" />
+    <div class="search-box">
+        @PvIcons.Svg("search", 15)
+        <input type="search" name="q" value="@Model.Query" class="pv-input" placeholder="Search title or filename..." aria-label="Search documents" data-table-search="myDocsTable" data-empty-target="noSearchMatch" />
+    </div>
+    <div class="row-flex">
+        <select name="category" class="pv-select pv-select-sm" style="width:auto;" aria-label="Filter by category" onchange="this.form.submit()">
+            <option value="">All categories</option>
+            @foreach (var cat in Model.Categories)
+            {
+                <option value="@cat" selected="@(Model.Category == cat)">@cat</option>
+            }
+        </select>
+        <select name="sort" class="pv-select pv-select-sm" style="width:auto;" aria-label="Sort documents" onchange="this.form.submit()">
+            <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
+            <option value="oldest" selected="@(Model.Sort == "oldest")">Oldest first</option>
+            <option value="title" selected="@(Model.Sort == "title")">Title (A–Z)</option>
+            <option value="size" selected="@(Model.Sort == "size")">Largest size</option>
+        </select>
+        <button type="submit" class="btn-pv btn-pv-neutral btn-pv-sm">Apply</button>
+    </div>
+</form>
+
+@if (Model.Documents.Count == 0)
+{
+    <div class="pv-panel empty-state">
+        <div class="empty-icon">@PvIcons.Svg("folder", 28)</div>
+        @if (!string.IsNullOrWhiteSpace(Model.Query) || !string.IsNullOrWhiteSpace(Model.Category) || Model.Tab == "shared")
+        {
+            <h3>No matching documents</h3>
+            <p>Try clearing your search or changing the active tab or category filter.</p>
+            <a asp-page="/Documents/Index" class="btn-pv btn-pv-neutral btn-pv-sm">Clear filters</a>
+        }
+        else
+        {
+            <h3>No documents uploaded yet</h3>
+            <p>Upload a synthetic medical report, CSV, PDF, or diagnostic image to encrypt and store it securely.</p>
+            <a asp-page="/Documents/Upload" class="btn-pv btn-pv-primary btn-pv-sm">Upload document</a>
+        }
+    </div>
+}
+else
+{
+    <div class="table-wrap" tabindex="0" role="region" aria-label="My encrypted documents">
+        <table class="pv-table" id="myDocsTable">
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Category</th>
+                    <th>Version</th>
+                    <th>Size</th>
+                    <th>Sharing</th>
+                    <th>Last modified</th>
+                    <th class="align-right"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var doc in Model.Documents)
+                {
+                    var menuId = $"doc-menu-{doc.DocumentId:N}";
+                    var detailsUrl = Url.Page("/Documents/Details", new { id = doc.DocumentId });
+                    <tr data-href="@detailsUrl" data-search-row data-search-text="@doc.Title @doc.OriginalFileName @doc.Category">
+                        <th>
+                            <div class="doc-cell">
+                                <span class="doc-file-icon">@PvIcons.Svg(PvIcons.FileIconName(System.IO.Path.GetExtension(doc.OriginalFileName)), 16)</span>
+                                <div style="min-width:0;">
+                                    <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="doc-title-link">@doc.Title</a>
+                                    <div class="text-xs text-muted" style="word-break:break-all;">@doc.OriginalFileName</div>
+                                </div>
+                            </div>
+                        </th>
+                        <td class="text-small text-secondary">@doc.Category</td>
+                        <td>
+                            <span class="mono-sm">v@(doc.CurrentVersionNumber)</span>
+                            @if (doc.VersionCount > 1)
+                            {
+                                <span class="text-xs text-muted">(@doc.VersionCount)</span>
+                            }
+                        </td>
+                        <td class="text-small tabular text-secondary" title="Ciphertext: @PvFormat.Bytes(doc.CiphertextSizeBytes) (+@PvFormat.Bytes(doc.MetadataOverheadBytes) metadata)">
+                            @PvFormat.Bytes(doc.OriginalSizeBytes)
+                        </td>
+                        <td>
+                            @if (doc.ActiveShareCount > 0)
+                            {
+                                <span class="status-label status-success"><span class="status-dot"></span>@doc.ActiveShareCount active</span>
+                            }
+                            else
+                            {
+                                <span class="status-label status-neutral"><span class="status-dot"></span>Private</span>
+                            }
+                        </td>
+                        <td class="text-xs text-secondary tabular" style="white-space:nowrap;">@PvFormat.Utc(doc.UpdatedAtUtc)</td>
+                        <td class="align-right">
+                            <div class="pv-menu-wrap">
+                                <button type="button" class="btn-pv btn-pv-ghost btn-pv-icon" data-menu-toggle="@menuId" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for @doc.Title">
+                                    @PvIcons.Svg("more", 16)
+                                </button>
+                                <div id="@menuId" class="pv-menu" role="menu">
+                                    <a class="pv-menu-item" role="menuitem" asp-page="/Documents/Details" asp-route-id="@doc.DocumentId">
+                                        @PvIcons.Svg("file-text", 15)<span>View details</span>
+                                    </a>
+                                    <a class="pv-menu-item" role="menuitem" asp-page="/Documents/Download" asp-route-versionId="@doc.CurrentVersionId">
+                                        @PvIcons.Svg("download", 15)<span>Download</span>
+                                    </a>
+                                    <form method="post" asp-page="/Documents/Details" asp-page-handler="VerifySignature" asp-route-id="@doc.DocumentId" asp-route-versionId="@doc.CurrentVersionId">
+                                        <button type="submit" class="pv-menu-item" role="menuitem">
+                                            @PvIcons.Svg("shield-check", 15)<span>Verify integrity</span>
+                                        </button>
+                                    </form>
+                                    <div class="pv-menu-divider"></div>
+                                    <a class="pv-menu-item" role="menuitem" asp-page="/Documents/Share" asp-route-versionId="@doc.CurrentVersionId">
+                                        @PvIcons.Svg("share", 15)<span>Manage sharing</span>
+                                    </a>
+                                    <a class="pv-menu-item" role="menuitem" asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" asp-fragment="tab-versions">
+                                        @PvIcons.Svg("history", 15)<span>Version history</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var doc in Model.Documents)
-                    {
-                        <tr>
-                            <th>
-                                <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="text-decoration-none text-dark fw-semibold">@doc.Title</a>
-                                <div class="small text-muted">@doc.OriginalFileName</div>
-                            </th>
-                            <td><span class="pq-badge pq-badge-neutral">@doc.Category</span></td>
-                            <td>
-                                <span class="mono-code">v@doc.CurrentVersionNumber</span>
-                                @if (doc.VersionCount > 1)
-                                {
-                                    <span class="small text-muted ms-1">(@doc.VersionCount total)</span>
-                                }
-                            </td>
-                            <td class="small">
-                                @doc.OriginalSizeBytes.ToString("N0") B → @doc.CiphertextSizeBytes.ToString("N0") B
-                                <div class="text-muted" style="font-size: 0.72rem;">+@doc.MetadataOverheadBytes.ToString("N0") B PQC metadata</div>
-                            </td>
-                            <td>
-                                @if (doc.ActiveShareCount > 0)
-                                {
-                                    <span class="pq-badge pq-badge-teal">@doc.ActiveShareCount recipient(s)</span>
-                                }
-                                else
-                                {
-                                    <span class="pq-badge pq-badge-neutral">Private</span>
-                                }
-                            </td>
-                            <td class="small text-muted">@doc.UpdatedAtUtc.ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="text-end text-nowrap">
-                                <a asp-page="/Documents/Details" asp-route-id="@doc.DocumentId" class="btn btn-sm btn-outline-primary">Details</a>
-                                <a asp-page="/Documents/Share" asp-route-versionId="@doc.CurrentVersionId" class="btn btn-sm btn-outline-secondary">Share</a>
-                                <a asp-page="/Documents/Download" asp-route-versionId="@doc.CurrentVersionId" class="btn btn-sm btn-primary" title="Verify &amp; Download">
-                                    <i class="bi bi-download"></i>
-                                </a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</div>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div id="noSearchMatch" class="pv-panel empty-state" style="margin-top:12px;" hidden>
+        <h3>No documents match your search</h3>
+        <p>Try a different title, filename, or category keyword.</p>
+    </div>
+}

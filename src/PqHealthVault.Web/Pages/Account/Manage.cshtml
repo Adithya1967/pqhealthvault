@@ -1,116 +1,152 @@
 @page
 @model PqHealthVault.Web.Pages.Account.ManageModel
 @{
-    ViewData["Title"] = "Keys & Profile";
+    ViewData["Title"] = "Settings";
 }
 
-<div class="row g-4">
-    <div class="col-lg-5">
-        <div class="pq-card mb-4">
-            <div class="pq-card-header">
-                <h1 class="h6 mb-0 fw-semibold">Account Profile</h1>
-                <span class="pq-badge pq-badge-teal">@Model.DisplayRole</span>
-            </div>
-            <div class="pq-card-body">
-                <dl class="row mb-0 small">
-                    <dt class="col-sm-4 text-muted">Full Name</dt>
-                    <dd class="col-sm-8 fw-medium">@Model.FullName</dd>
-                    <dt class="col-sm-4 text-muted">Email</dt>
-                    <dd class="col-sm-8">@Model.Email</dd>
-                    <dt class="col-sm-4 text-muted">Department</dt>
-                    <dd class="col-sm-8">@Model.Department</dd>
-                    <dt class="col-sm-4 text-muted">Created (UTC)</dt>
-                    <dd class="col-sm-8">@Model.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm")</dd>
-                </dl>
-            </div>
-        </div>
+<div class="page-header no-border">
+    <div>
+        <h1 class="page-title">Settings</h1>
+        <p class="page-subtitle">Manage your account security and inspect your public post-quantum cryptographic keys.</p>
+    </div>
+</div>
 
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <h2 class="h6 mb-0 fw-semibold">Change Password</h2>
-            </div>
-            <div class="pq-card-body">
-                <form method="post" asp-page-handler="ChangePassword" data-show-loading>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2" role="alert"></div>
-                    <div class="mb-3">
-                        <label asp-for="PasswordInput.CurrentPassword" class="form-label small fw-medium"></label>
-                        <input asp-for="PasswordInput.CurrentPassword" class="form-control" autocomplete="current-password" required />
-                        <span asp-validation-for="PasswordInput.CurrentPassword" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="PasswordInput.NewPassword" class="form-label small fw-medium"></label>
-                        <input asp-for="PasswordInput.NewPassword" class="form-control" autocomplete="new-password" required />
-                        <span asp-validation-for="PasswordInput.NewPassword" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="PasswordInput.ConfirmPassword" class="form-label small fw-medium"></label>
-                        <input asp-for="PasswordInput.ConfirmPassword" class="form-control" autocomplete="new-password" required />
-                        <span asp-validation-for="PasswordInput.ConfirmPassword" class="text-danger small"></span>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Updating...">Update Password</button>
-                </form>
-            </div>
-        </div>
+<div data-tab-group>
+    <div class="pv-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="pv-tab active" role="tab" aria-selected="true" data-tab-target="set-profile">Profile</button>
+        <button type="button" class="pv-tab" role="tab" aria-selected="false" data-tab-target="set-security">Account security</button>
+        <button type="button" class="pv-tab" role="tab" aria-selected="false" data-tab-target="set-keys">Cryptographic keys</button>
     </div>
 
-    <div class="col-lg-7">
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <div>
-                    <h2 class="h6 mb-0 fw-semibold">Post-Quantum Cryptographic Keys</h2>
-                    <div class="small text-muted">Public keys and key identifiers only. Private keys are AES-256-GCM protected and never exposed.</div>
-                </div>
-                <span class="pq-badge pq-badge-success"><i class="bi bi-lock-fill"></i>Protected</span>
+    <!-- Tab 1: Profile -->
+    <div id="set-profile" class="pv-tab-panel" role="tabpanel">
+        <section class="form-section" style="padding-top:0;border-bottom:0;">
+            <div>
+                <h2 class="section-title">Account profile</h2>
+                <p class="section-desc">Identity information assigned to your account. Role changes require an Administrator.</p>
             </div>
-            <div class="pq-card-body">
+            <dl class="kv-list">
+                <div class="kv-item">
+                    <dt>Full name</dt>
+                    <dd class="fw-medium">@Model.FullName</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Role</dt>
+                    <dd>@Model.DisplayRole</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Email address</dt>
+                    <dd>@Model.Email</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Department</dt>
+                    <dd>@Model.Department</dd>
+                </div>
+                <div class="kv-item">
+                    <dt>Account created</dt>
+                    <dd class="tabular">@PvFormat.Utc(Model.CreatedAtUtc)</dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+
+    <!-- Tab 2: Account security -->
+    <div id="set-security" class="pv-tab-panel" role="tabpanel" hidden>
+        <section class="form-section" style="padding-top:0;border-bottom:0;">
+            <div>
+                <h2 class="section-title">Change password</h2>
+                <p class="section-desc">Passwords must be at least 8 characters with uppercase, lowercase, digit, and symbol.</p>
+            </div>
+            <form method="post" asp-page-handler="ChangePassword" data-show-loading class="form-section-fields">
+                <div asp-validation-summary="ModelOnly" role="alert"></div>
+                <div class="field">
+                    <label asp-for="PasswordInput.CurrentPassword" class="field-label">Current password</label>
+                    <div class="password-field">
+                        <input asp-for="PasswordInput.CurrentPassword" id="curPwd" class="pv-input" autocomplete="current-password" required />
+                        <button type="button" class="password-toggle" data-password-toggle="curPwd" aria-label="Show password">@PvIcons.Svg("eye", 16)</button>
+                    </div>
+                    <span asp-validation-for="PasswordInput.CurrentPassword" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="PasswordInput.NewPassword" class="field-label">New password</label>
+                    <div class="password-field">
+                        <input asp-for="PasswordInput.NewPassword" id="newPwd" class="pv-input" autocomplete="new-password" required />
+                        <button type="button" class="password-toggle" data-password-toggle="newPwd" aria-label="Show password">@PvIcons.Svg("eye", 16)</button>
+                    </div>
+                    <span asp-validation-for="PasswordInput.NewPassword" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="PasswordInput.ConfirmPassword" class="field-label">Confirm new password</label>
+                    <div class="password-field">
+                        <input asp-for="PasswordInput.ConfirmPassword" id="cfmPwd" class="pv-input" autocomplete="new-password" required />
+                        <button type="button" class="password-toggle" data-password-toggle="cfmPwd" aria-label="Show password">@PvIcons.Svg("eye", 16)</button>
+                    </div>
+                    <span asp-validation-for="PasswordInput.ConfirmPassword" class="field-error"></span>
+                </div>
+                <div>
+                    <button type="submit" class="btn-pv btn-pv-primary" data-loading-text="Updating password...">Update password</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!-- Tab 3: Cryptographic keys -->
+    <div id="set-keys" class="pv-tab-panel" role="tabpanel" hidden>
+        <section class="form-section" style="padding-top:0;border-bottom:0;">
+            <div>
+                <h2 class="section-title">Post-quantum keys</h2>
+                <p class="section-desc">Public key metadata only. Private keys are AES-256-GCM protected server-side and never exposed to browsers or logs.</p>
+            </div>
+            <div class="stack-md">
                 @if (Model.Keys.Count == 0)
                 {
-                    <div class="empty-state">
-                        <i class="bi bi-key"></i>
-                        <p class="mb-0">No cryptographic keys found.</p>
-                    </div>
+                    <div class="pv-panel empty-state"><p style="margin:0;">No cryptographic keys found.</p></div>
                 }
                 else
                 {
-                    <div class="d-flex flex-column gap-3">
-                        @foreach (var key in Model.Keys)
-                        {
-                            <div class="border rounded p-3 bg-light">
-                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
-                                    <div>
-                                        <span class="fw-semibold">@key.Algorithm</span>
-                                        <span class="text-muted small ms-1">(@(key.Purpose == CryptoKeyPurpose.KeyEncapsulation ? "Key Encapsulation — FIPS 203" : "Digital Signature — FIPS 204"))</span>
-                                    </div>
-                                    <span class="pq-badge @(key.IsActive ? "pq-badge-success" : "pq-badge-neutral")">@(key.IsActive ? "Active" : "Retired")</span>
+                    @foreach (var key in Model.Keys)
+                    {
+                        <div class="pv-panel" style="padding:16px 20px;">
+                            <div class="row-between" style="margin-bottom:12px;">
+                                <div>
+                                    <span class="fw-semibold mono" style="font-size:14px;">@key.Algorithm</span>
+                                    <span class="text-xs text-secondary" style="margin-left:6px;">
+                                        @(key.Purpose == CryptoKeyPurpose.KeyEncapsulation ? "Key encapsulation (FIPS 203)" : "Digital signature (FIPS 204)")
+                                    </span>
                                 </div>
-                                <div class="row g-2 small">
-                                    <div class="col-sm-6">
-                                        <span class="text-muted d-block">Key Identifier</span>
-                                        <span class="mono-code">@key.KeyId</span>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <span class="text-muted d-block">SHA-256 Fingerprint (prefix)</span>
-                                        <span class="mono-code">@key.PublicKeyFingerprint</span>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <span class="text-muted d-block">Public Key Size</span>
-                                        <span>@key.PublicKeyBytes.Length.ToString("N0") bytes</span>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <span class="text-muted d-block">Private Key Protection</span>
-                                        <span>@key.ProtectionAlgorithm</span>
-                                    </div>
-                                </div>
+                                <span class="status-label @(key.IsActive ? "status-success" : "status-neutral")">
+                                    <span class="status-dot"></span>@(key.IsActive ? "Active" : "Retired")
+                                </span>
                             </div>
-                        }
-                    </div>
+                            <dl class="kv-list">
+                                <div class="kv-item">
+                                    <dt>Key identifier</dt>
+                                    <dd><span class="mono-sm">@key.KeyId</span></dd>
+                                </div>
+                                <div class="kv-item">
+                                    <dt>SHA-256 fingerprint (prefix)</dt>
+                                    <dd><span class="mono-sm">@key.PublicKeyFingerprint</span></dd>
+                                </div>
+                                <div class="kv-item">
+                                    <dt>Public key size</dt>
+                                    <dd class="tabular mono" style="font-size:12.5px;">@key.PublicKeyBytes.Length.ToString("N0") bytes</dd>
+                                </div>
+                                <div class="kv-item">
+                                    <dt>Private key protection</dt>
+                                    <dd class="mono" style="font-size:12px;">@key.ProtectionAlgorithm</dd>
+                                </div>
+                            </dl>
+                        </div>
+                    }
                 }
-                <div class="alert alert-info small mt-3 mb-0">
-                    <i class="bi bi-shield-check me-1"></i>
-                    <strong>Security note:</strong> Unprotected ML-KEM decapsulation keys and ML-DSA signing keys are never returned to the browser, written to logs, or stored in plaintext in the database.
-                </div>
+                <details class="pv-disclosure">
+                    <summary><span>Why private keys cannot be downloaded</span>@PvIcons.Svg("chevron-down", 15)</summary>
+                    <div class="disclosure-body">
+                        Unprotected ML-KEM decapsulation keys and ML-DSA signing keys are never returned to the client, stored in plaintext database columns, or written to logs. Key rotation/regeneration is intentionally deferred until a full re-encryption lifecycle is implemented.
+                    </div>
+                </details>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 

@@ -1,86 +1,78 @@
 @page "{versionId:guid}"
 @model PqHealthVault.Web.Pages.Documents.ShareModel
 @{
-    ViewData["Title"] = "Share Document";
+    ViewData["Title"] = "Share document";
+    ViewData["ParentLabel"] = Model.DocumentTitle;
+    ViewData["ParentPage"] = "/Documents/Index";
 }
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <div>
-                    <h1 class="h5 mb-0 fw-semibold">Share Encrypted Document</h1>
-                    <div class="small text-muted">@Model.DocumentTitle <span class="mono-code">v@Model.VersionNumber</span></div>
-                </div>
-                <span class="pq-badge pq-badge-teal">ML-KEM-768 Wrap</span>
-            </div>
-            <div class="pq-card-body">
-                @if (Model.AvailableRecipients.Count == 0)
-                {
-                    <div class="empty-state py-4">
-                        <i class="bi bi-person-x"></i>
-                        <p class="mb-0">No other active user accounts are available to share with. Register another user account first.</p>
-                    </div>
-                }
-                else
-                {
-                    <form method="post" data-show-loading>
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2" role="alert"></div>
-
-                        <div class="mb-3">
-                            <label asp-for="RecipientUserId" class="form-label small fw-medium">Select Authorized Recipient</label>
-                            <select asp-for="RecipientUserId" class="form-select" required>
-                                <option value="">-- Choose recipient --</option>
-                                @foreach (var r in Model.AvailableRecipients)
-                                {
-                                    <option value="@r.UserId">@r.FullName (@r.Email) — @r.RoleLabel</option>
-                                }
-                            </select>
-                            <span asp-validation-for="RecipientUserId" class="text-danger small"></span>
-                        </div>
-
-                        <div class="mb-3">
-                            <label asp-for="ExpiresAtLocal" class="form-label small fw-medium">Access Expiry (optional, UTC date)</label>
-                            <input asp-for="ExpiresAtLocal" type="date" class="form-control" />
-                            <div class="form-text small">Leave blank for ongoing access until explicitly revoked.</div>
-                        </div>
-
-                        <div class="mb-4">
-                            <label asp-for="Notes" class="form-label small fw-medium">Sharing Notes (optional)</label>
-                            <textarea asp-for="Notes" class="form-control" rows="2" placeholder="Reason for sharing (do not include sensitive patient details)"></textarea>
-                        </div>
-
-                        <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-primary" data-loading-text="Encapsulating DEK for Recipient...">
-                                <i class="bi bi-share me-1"></i>Grant Access &amp; Wrap Key
-                            </button>
-                            <a asp-page="/Documents/Details" asp-route-id="@Model.DocumentId" asp-route-versionId="@Model.VersionId" class="btn btn-outline-secondary">Cancel</a>
-                        </div>
-                    </form>
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-5">
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <h2 class="h6 mb-0 fw-semibold">Recipient-Specific Key Management</h2>
-            </div>
-            <div class="pq-card-body small text-muted">
-                <p>Sharing does <strong>not</strong> duplicate or re-encrypt the medical document file. Instead, the server:</p>
-                <ol class="ps-3 d-flex flex-column gap-1">
-                    <li>Verifies your ownership and checks the original ML-DSA-65 signature.</li>
-                    <li>Recovers the existing 256-bit DEK using your protected ML-KEM-768 private key.</li>
-                    <li>Encapsulates a fresh shared secret using the recipient's ML-KEM-768 public key.</li>
-                    <li>Derives a unique KEK via HKDF-SHA256 bound to the recipient and version.</li>
-                    <li>Wraps the DEK with AES-256-GCM using a new nonce and stores a dedicated key record.</li>
-                </ol>
-                <div class="alert alert-warning small mb-0 mt-3">
-                    <i class="bi bi-exclamation-triangle me-1"></i>
-                    Revocation prevents future downloads through this server, but cannot erase plaintext copies a recipient downloaded prior to revocation.
-                </div>
-            </div>
-        </div>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Grant access</h1>
+        <p class="page-subtitle">
+            Sharing <strong>@Model.DocumentTitle</strong> <span class="mono-sm">v@(Model.VersionNumber)</span> using a recipient-specific ML-KEM-768 key record.
+        </p>
     </div>
 </div>
+
+@if (Model.AvailableRecipients.Count == 0)
+{
+    <div class="pv-panel empty-state">
+        <div class="empty-icon">@PvIcons.Svg("users", 28)</div>
+        <h3>No eligible recipients found</h3>
+        <p>No other active user accounts are registered in the system.</p>
+    </div>
+}
+else
+{
+    <form method="post" data-show-loading>
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+        <section class="form-section" style="padding-top:0;">
+            <div>
+                <h2 class="section-title">Recipient</h2>
+                <p class="section-desc">Choose a registered user to receive access to this exact document version.</p>
+            </div>
+            <div class="form-section-fields">
+                <div class="field">
+                    <label for="recipientFilter" class="field-label">Search recipients</label>
+                    <input id="recipientFilter" type="search" class="pv-input pv-input-sm" placeholder="Filter by name or email..." data-select-filter="recipientSelect" />
+                </div>
+                <div class="field">
+                    <label asp-for="RecipientUserId" class="field-label">Authorized recipient</label>
+                    <select asp-for="RecipientUserId" id="recipientSelect" class="pv-select" required>
+                        <option value="">Select recipient...</option>
+                        @foreach (var r in Model.AvailableRecipients)
+                        {
+                            <option value="@r.UserId">@r.FullName (@r.Email) — @r.RoleLabel</option>
+                        }
+                    </select>
+                    <span asp-validation-for="RecipientUserId" class="field-error"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-section">
+            <div>
+                <h2 class="section-title">Access duration &amp; note</h2>
+                <p class="section-desc">Optionally set an expiry date. Revoking later blocks future downloads but cannot erase previously downloaded copies.</p>
+            </div>
+            <div class="form-section-fields">
+                <div class="field" style="max-width:260px;">
+                    <label asp-for="ExpiresAtLocal" class="field-label">Expiry date <span class="text-muted fw-medium">(optional, UTC)</span></label>
+                    <input asp-for="ExpiresAtLocal" type="date" class="pv-input" />
+                    <span class="field-hint">Leave blank for no expiry until revoked.</span>
+                </div>
+                <div class="field">
+                    <label asp-for="Notes" class="field-label">Sharing note <span class="text-muted fw-medium">(optional)</span></label>
+                    <textarea asp-for="Notes" class="pv-textarea" rows="2" placeholder="Reason for sharing (avoid sensitive patient identifiers)"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <div class="form-actions-bar">
+            <a asp-page="/Documents/Details" asp-route-id="@Model.DocumentId" asp-route-versionId="@Model.VersionId" class="btn-pv btn-pv-neutral">Cancel</a>
+            <button type="submit" class="btn-pv btn-pv-primary" data-loading-text="Granting access...">Grant access</button>
+        </div>
+    </form>
+}

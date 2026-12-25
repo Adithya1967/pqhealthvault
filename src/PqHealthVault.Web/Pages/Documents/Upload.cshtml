@@ -1,96 +1,115 @@
 @page
 @model PqHealthVault.Web.Pages.Documents.UploadModel
 @{
-    ViewData["Title"] = Model.ExistingDocumentId.HasValue ? "Upload New Version" : "Upload Document";
+    ViewData["Title"] = Model.ExistingDocumentId.HasValue ? "Upload new version" : "Upload document";
+    ViewData["ParentLabel"] = "My Documents";
+    ViewData["ParentPage"] = "/Documents/Index";
 }
 
-<div class="row g-4">
-    <div class="col-lg-8">
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <div>
-                    <h1 class="h5 mb-0 fw-semibold">
-                        @(Model.ExistingDocumentId.HasValue ? $"Upload New Version for: {Model.ExistingDocumentTitle}" : "Upload & Encrypt Healthcare Document")
-                    </h1>
-                    <div class="small text-muted">Use synthetic healthcare files only. Plaintext is encrypted in memory and never persisted to disk.</div>
-                </div>
-            </div>
-            <div class="pq-card-body">
-                <form method="post" enctype="multipart/form-data" data-show-loading>
-                    <input type="hidden" asp-for="ExistingDocumentId" />
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2" role="alert"></div>
-
-                    @if (!Model.ExistingDocumentId.HasValue)
-                    {
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-8">
-                                <label asp-for="Title" class="form-label small fw-medium"></label>
-                                <input asp-for="Title" class="form-control" required placeholder="e.g., Synthetic MRI Summary - DEMO-PT-003" />
-                                <span asp-validation-for="Title" class="text-danger small"></span>
-                            </div>
-                            <div class="col-md-4">
-                                <label asp-for="Category" class="form-label small fw-medium"></label>
-                                <select asp-for="Category" class="form-select">
-                                    <option>Diagnostic Report</option>
-                                    <option>Laboratory Result</option>
-                                    <option>Prescription</option>
-                                    <option>Discharge Summary</option>
-                                    <option>Medical Image</option>
-                                    <option>Patient Summary</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label asp-for="Description" class="form-label small fw-medium"></label>
-                            <textarea asp-for="Description" class="form-control" rows="2" placeholder="Optional clinical context (avoid real patient identifiers)"></textarea>
-                            <span asp-validation-for="Description" class="text-danger small"></span>
-                        </div>
-                    }
-
-                    <div class="mb-3">
-                        <label asp-for="UploadedFile" class="form-label small fw-medium">Select Document File</label>
-                        <input asp-for="UploadedFile" type="file" class="form-control" required accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.json,.xml" />
-                        <div class="form-text small">Allowed formats: PDF, TXT, CSV, PNG, JPG, JPEG, JSON, XML (max 25 MB). Content headers are validated on the server.</div>
-                        <span asp-validation-for="UploadedFile" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-4">
-                        <label asp-for="VersionNote" class="form-label small fw-medium">Version Note</label>
-                        <input asp-for="VersionNote" class="form-control" placeholder="e.g., Initial encrypted release or Updated laboratory panel" />
-                    </div>
-
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary" data-loading-text="Encrypting & Signing...">
-                            <i class="bi bi-shield-lock me-1"></i>Encrypt, Sign &amp; Store
-                        </button>
-                        <a asp-page="@(Model.ExistingDocumentId.HasValue ? "/Documents/Details" : "/Documents/Index")" asp-route-id="@Model.ExistingDocumentId" class="btn btn-outline-secondary">Cancel</a>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-4">
-        <div class="pq-card">
-            <div class="pq-card-header">
-                <h2 class="h6 mb-0 fw-semibold">What Happens on Upload</h2>
-            </div>
-            <div class="pq-card-body small">
-                <ol class="ps-3 mb-0 d-flex flex-column gap-2 text-muted">
-                    <li>Server validates file extension, size limit, and format header bytes.</li>
-                    <li>Generates a fresh random <strong>256-bit DEK</strong> and <strong>96-bit GCM nonce</strong>.</li>
-                    <li>Encrypts payload with <strong>AES-256-GCM</strong> using immutable document/version AAD.</li>
-                    <li>Encapsulates a shared secret with your <strong>ML-KEM-768</strong> public key.</li>
-                    <li>Derives a KEK using <strong>HKDF-SHA256</strong> with domain-separation context.</li>
-                    <li>Wraps the DEK with authenticated encryption using a separate nonce.</li>
-                    <li>Signs canonical metadata and ciphertext SHA-256 digest using your <strong>ML-DSA-65</strong> private key.</li>
-                    <li>Stores ciphertext outside <span class="mono-code">wwwroot</span> and records genuine timings &amp; audit events.</li>
-                </ol>
-            </div>
-        </div>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.ExistingDocumentId.HasValue ? "Upload new version" : "Upload document")</h1>
+        <p class="page-subtitle">
+            @(Model.ExistingDocumentId.HasValue
+                ? $"Adding a new encrypted version to \"{Model.ExistingDocumentTitle}\". Existing shares on earlier versions are not automatically carried forward."
+                : "Submit a synthetic healthcare document. Files are encrypted automatically before storage.")
+        </p>
     </div>
 </div>
+
+<form method="post" enctype="multipart/form-data" data-show-loading data-warn-unsaved>
+    <input type="hidden" asp-for="ExistingDocumentId" />
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+    @if (!Model.ExistingDocumentId.HasValue)
+    {
+        <section class="form-section" aria-labelledby="sec-doc-info">
+            <div>
+                <h2 id="sec-doc-info" class="section-title">Document information</h2>
+                <p class="section-desc">Provide a clear title and category to identify this document. Use synthetic records only — do not enter real patient identifiers.</p>
+            </div>
+            <div class="form-section-fields">
+                <div class="field">
+                    <label asp-for="Title" class="field-label">Document title</label>
+                    <input asp-for="Title" class="pv-input" required placeholder="e.g., Synthetic CBC Panel — DEMO-PT-003" />
+                    <span asp-validation-for="Title" class="field-error"></span>
+                </div>
+
+                <div class="field" style="max-width:300px;">
+                    <label asp-for="Category" class="field-label">Category</label>
+                    <select asp-for="Category" class="pv-select">
+                        <option>Diagnostic Report</option>
+                        <option>Laboratory Result</option>
+                        <option>Prescription</option>
+                        <option>Discharge Summary</option>
+                        <option>Medical Image</option>
+                        <option>Patient Summary</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label asp-for="Description" class="field-label">Description <span class="text-muted fw-medium">(optional)</span></label>
+                    <textarea asp-for="Description" class="pv-textarea" rows="3" placeholder="Brief context for this record"></textarea>
+                    <span asp-validation-for="Description" class="field-error"></span>
+                </div>
+            </div>
+        </section>
+    }
+
+    <section class="form-section" aria-labelledby="sec-file-attach">
+        <div>
+            <h2 id="sec-file-attach" class="section-title">File attachment</h2>
+            <p class="section-desc">Supported formats: PDF, TXT, CSV, PNG, JPG, JPEG, JSON, XML. Maximum file size: 25 MB.</p>
+        </div>
+        <div class="form-section-fields">
+            <div class="dropzone" data-dropzone>
+                <input asp-for="UploadedFile" id="uploadFileInput" type="file" class="sr-only" required accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.json,.xml" />
+                <div data-dz-prompt>
+                    <div style="color:var(--pv-text-muted);margin-bottom:8px;">@PvIcons.Svg("upload", 24)</div>
+                    <div class="fw-medium" style="margin-bottom:4px;">Drag and drop a file here</div>
+                    <div class="text-xs text-muted" style="margin-bottom:14px;">Files are encrypted automatically before storage</div>
+                    <label for="uploadFileInput" class="btn-pv btn-pv-neutral btn-pv-sm" style="cursor:pointer;">Browse files</label>
+                </div>
+                <div class="dropzone-file" data-dz-preview>
+                    <div class="doc-cell">
+                        <span class="doc-file-icon">@PvIcons.Svg("file-text", 16)</span>
+                        <div>
+                            <div class="fw-medium text-small" data-dz-name></div>
+                            <div class="text-xs text-muted tabular" data-dz-meta></div>
+                        </div>
+                    </div>
+                    <div class="row-flex">
+                        <label for="uploadFileInput" class="btn-pv btn-pv-neutral btn-pv-sm" style="cursor:pointer;">Replace</label>
+                        <button type="button" class="btn-pv btn-pv-ghost btn-pv-sm" data-dz-remove>Remove</button>
+                    </div>
+                </div>
+            </div>
+            <span asp-validation-for="UploadedFile" class="field-error"></span>
+            <p class="field-hint" style="margin:0;">Server-side validation checks file extension, size limit, and format header bytes before encryption.</p>
+        </div>
+    </section>
+
+    <section class="form-section" aria-labelledby="sec-version-info">
+        <div>
+            <h2 id="sec-version-info" class="section-title">Version information</h2>
+            <p class="section-desc">Add an optional note describing this release or revision.</p>
+        </div>
+        <div class="form-section-fields">
+            <div class="field">
+                <label asp-for="VersionNote" class="field-label">Version note <span class="text-muted fw-medium">(optional)</span></label>
+                <input asp-for="VersionNote" class="pv-input" placeholder="e.g., Initial release or Updated laboratory panel" />
+                <span asp-validation-for="VersionNote" class="field-error"></span>
+            </div>
+        </div>
+    </section>
+
+    <div class="form-actions-bar">
+        <a asp-page="@(Model.ExistingDocumentId.HasValue ? "/Documents/Details" : "/Documents/Index")" asp-route-id="@Model.ExistingDocumentId" class="btn-pv btn-pv-neutral">Cancel</a>
+        <button type="submit" class="btn-pv btn-pv-primary" data-loading-text="Uploading document...">
+            Upload document
+        </button>
+    </div>
+</form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

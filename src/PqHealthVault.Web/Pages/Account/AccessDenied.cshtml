@@ -3,14 +3,15 @@
     ViewData["Title"] = "Access Denied";
 }
 
-<div class="pq-card auth-wide">
-    <div class="pq-card-body text-center py-5">
-        <i class="bi bi-shield-x text-danger" style="font-size: 2.75rem;"></i>
-        <h1 class="h4 mt-3 fw-semibold">Access Denied</h1>
-        <p class="text-muted mb-4">
-            You do not have permission to view this resource or perform the requested operation.
-            Authorization is strictly enforced on the server.
-        </p>
-        <a asp-page="/Index" class="btn btn-primary">Return to Dashboard</a>
+<div class="empty-state" style="max-width:520px;margin:48px auto;background:var(--pv-surface);border:1px solid var(--pv-border);border-radius:var(--radius-md);">
+    <div class="empty-icon" style="color:var(--pv-danger);">@PvIcons.Svg("lock", 36)</div>
+    <h1 class="section-title" style="margin-bottom:8px;">403 — Access denied</h1>
+    <p>
+        You do not have active permission to view this document or perform the requested operation.
+        Authorization is enforced on the server, and this attempt has been recorded in the audit log.
+    </p>
+    <div class="row-flex" style="justify-content:center;margin-top:20px;">
+        <a asp-page="/Index" class="btn-pv btn-pv-primary">Return to Dashboard</a>
+        <a asp-page="/Audit/Index" class="btn-pv btn-pv-neutral">View Audit Logs</a>
     </div>
 </div>

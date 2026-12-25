@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — PqHealthVault</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="auth-split">
+        <aside class="auth-brand-panel" aria-label="PqHealthVault overview">
+            <a asp-page="/Account/Login" class="row-flex" style="color:#FFFFFF; text-decoration:none;">
+                <span class="pv-brand-mark" style="width:36px;height:36px;">@PvIcons.Svg("shield-cross", 20)</span>
+                <div>
+                    <div style="font-size:16px;font-weight:600;letter-spacing:-0.01em;">PqHealthVault</div>
+                    <div style="font-size:11.5px;color:#9E9CA4;font-family:var(--pv-font-mono);">AES-256-GCM · ML-KEM-768 · ML-DSA-65</div>
+                </div>
+            </a>
+
+            <div style="margin: 40px 0;">
+                <div class="auth-accent-rule"></div>
+                <h2 class="auth-brand-statement">Healthcare data. Protected by design.</h2>
+                <p style="font-size:14px;color:#C4C2C9;max-width:380px;line-height:1.6;margin:0;">
+                    Post-quantum secure healthcare document storage and controlled recipient sharing built on NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA).
+                </p>
+            </div>
+
+            <div style="border-top:1px solid var(--pv-graphite-border); padding-top:16px; font-size:12px; color:#9E9CA4; line-height:1.5;">
+                <div style="color:#E7E6E9;font-weight:500;">Academic Prototype — Team 355</div>
+                <div>Saveetha Engineering College · Department of CSE</div>
+                <div>Use synthetic healthcare records only. Not clinically certified.</div>
+            </div>
+        </aside>
+
+        <main id="main-content" class="auth-form-panel">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

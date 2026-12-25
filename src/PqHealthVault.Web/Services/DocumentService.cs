@@ -404,7 +404,7 @@ public sealed class DocumentService : IDocumentService
         if (keyRecord is null)
         {
             await _audit.LogAsync(AuditEventTypes.UnauthorizedAccessDenied, AuditOutcome.Denied,
-                $"Denied download of '{version.Document.Title}' v{version.VersionNumber}: user lacks active ownership or sharing permission.",
+                $"Denied download of document {version.DocumentId} v{version.VersionNumber}: user lacks active ownership or sharing permission.",
                 userId: requestingUserId, userEmail: requestingUserEmail, userRole: requestingUserRole,
                 documentId: version.DocumentId, documentVersionId: version.Id, ipAddress: ipAddress,
                 durationMs: Math.Round(Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds, 2),
@@ -564,10 +564,18 @@ public sealed class DocumentService : IDocumentService
         bool canAccess = await CanUserAccessVersionAsync(documentVersionId, requestingUserId, cancellationToken);
         if (!canAccess)
         {
+            var metaRef = await _db.DocumentVersions
+                .AsNoTracking()
+                .Where(v => v.Id == documentVersionId)
+                .Select(v => new { v.DocumentId, v.VersionNumber })
+                .FirstOrDefaultAsync(cancellationToken);
+
             await _audit.LogAsync(AuditEventTypes.UnauthorizedAccessDenied, AuditOutcome.Denied,
-                "Denied signature verification request: requester lacks access.",
+                metaRef is not null
+                    ? $"Denied ML-DSA signature verification for document {metaRef.DocumentId} v{metaRef.VersionNumber}: requester lacks active access."
+                    : $"Denied ML-DSA signature verification for version {documentVersionId}: requester lacks active access.",
                 userId: requestingUserId, userEmail: requestingUserEmail, userRole: requestingUserRole,
-                documentVersionId: documentVersionId, ipAddress: ipAddress, cancellationToken: cancellationToken);
+                documentId: metaRef?.DocumentId, documentVersionId: documentVersionId, ipAddress: ipAddress, cancellationToken: cancellationToken);
             return new SignatureCheckResult(false, false, "Access denied.", CryptographicConstants.DsaAlgorithm, string.Empty, 0);
         }
 
@@ -583,9 +591,28 @@ public sealed class DocumentService : IDocumentService
         CryptoMetadata meta = version.CryptoMetadata;
         UserCryptoKey? signerKey = await _keyMgmt.GetKeyByKeyIdAsync(meta.SignerKeyId, cancellationToken);
         if (signerKey is null)
-            return new SignatureCheckResult(true, false, "Signer public key not found.", meta.DsaAlgorithm, meta.SignerKeyId, 0);
+        {
+            await _audit.LogAsync(AuditEventTypes.SignatureVerificationFailed, AuditOutcome.Failed,
+                $"Verification unavailable for '{version.Document.Title}' v{version.VersionNumber}: signer public key '{meta.SignerKeyId}' not found.",
+                userId: requestingUserId, userEmail: requestingUserEmail, userRole: requestingUserRole,
+                documentId: version.DocumentId, documentVersionId: version.Id, ipAddress: ipAddress, cancellationToken: cancellationToken);
+            return new SignatureCheckResult(false, false, "Verification unavailable: signer public key could not be found.", meta.DsaAlgorithm, meta.SignerKeyId, 0);
+        }
 
-        byte[] ciphertext = await _storage.ReadEncryptedBlobAsync(version.StorageBlobKey, cancellationToken);
+        byte[] ciphertext;
+        try
+        {
+            ciphertext = await _storage.ReadEncryptedBlobAsync(version.StorageBlobKey, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Operational error reading encrypted blob for verification of version {VersionId}.", documentVersionId);
+            await _audit.LogAsync(AuditEventTypes.SignatureVerificationFailed, AuditOutcome.Failed,
+                $"Verification unavailable for '{version.Document.Title}' v{version.VersionNumber}: encrypted artifact could not be read.",
+                userId: requestingUserId, userEmail: requestingUserEmail, userRole: requestingUserRole,
+                documentId: version.DocumentId, documentVersionId: version.Id, ipAddress: ipAddress, cancellationToken: cancellationToken);
+            return new SignatureCheckResult(false, false, "Verification unavailable: encrypted artifact could not be read from storage.", meta.DsaAlgorithm, meta.SignerKeyId, 0);
+        }
         byte[] aad = CanonicalMetadataBuilder.BuildDocumentAad(new CanonicalAadInput(
             version.DocumentId, version.Id, version.VersionNumber, version.Document.OwnerId,
             version.ContentType, version.SafeFileExtension, version.OriginalSizeBytes));

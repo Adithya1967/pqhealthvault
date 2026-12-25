@@ -1,73 +1,86 @@
 @page
 @model PqHealthVault.Web.Pages.Account.RegisterModel
 @{
-    ViewData["Title"] = "Register";
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Create account";
 }
 
-<div class="auth-wide">
-    <div class="pq-card">
-        <div class="pq-card-header">
-            <div>
-                <h1 class="h5 mb-0 fw-semibold">Create Account</h1>
-                <p class="small text-muted mb-0">Independent ML-KEM-768 and ML-DSA-65 key pairs are automatically generated on registration.</p>
+<div class="auth-form-inner wide">
+    <div style="margin-bottom:24px;">
+        <h1 class="page-title">Create account</h1>
+        <p class="page-subtitle">
+            Independent ML-KEM-768 and ML-DSA-65 key pairs are generated and protected automatically when you register.
+        </p>
+    </div>
+
+    <form method="post" data-show-loading class="stack-md">
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.FullName" class="field-label">Full name</label>
+                <input asp-for="Input.FullName" class="pv-input" autocomplete="name" required />
+                <span asp-validation-for="Input.FullName" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Department" class="field-label">Department / Unit</label>
+                <input asp-for="Input.Department" class="pv-input" placeholder="e.g., Cardiology" required />
+                <span asp-validation-for="Input.Department" class="field-error"></span>
             </div>
         </div>
-        <div class="pq-card-body">
-            <form method="post" data-show-loading>
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2" role="alert"></div>
 
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="Input.FullName" class="form-label fw-medium small"></label>
-                        <input asp-for="Input.FullName" class="form-control" autocomplete="name" required />
-                        <span asp-validation-for="Input.FullName" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Input.Department" class="form-label fw-medium small"></label>
-                        <input asp-for="Input.Department" class="form-control" placeholder="e.g. Cardiology, Radiology" required />
-                        <span asp-validation-for="Input.Department" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-7">
-                        <label asp-for="Input.Email" class="form-label fw-medium small"></label>
-                        <input asp-for="Input.Email" class="form-control" autocomplete="email" required />
-                        <span asp-validation-for="Input.Email" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-5">
-                        <label asp-for="Input.Role" class="form-label fw-medium small"></label>
-                        <select asp-for="Input.Role" class="form-select" required>
-                            <option value="@UserRoles.Doctor">Doctor</option>
-                            <option value="@UserRoles.LabStaff">Lab Staff</option>
-                            <option value="@UserRoles.AuthorizedRecipient">Authorized Recipient</option>
-                        </select>
-                        <div class="form-text" style="font-size: 0.72rem;">Administrator role cannot be self-assigned.</div>
-                        <span asp-validation-for="Input.Role" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Input.Password" class="form-label fw-medium small"></label>
-                        <input asp-for="Input.Password" class="form-control" autocomplete="new-password" required />
-                        <span asp-validation-for="Input.Password" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Input.ConfirmPassword" class="form-label fw-medium small"></label>
-                        <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" required />
-                        <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
-                    </div>
-                </div>
-
-                <div class="small text-muted mt-2 mb-3">
-                    Password must be at least 8 characters and include uppercase, lowercase, a digit, and a symbol.
-                </div>
-
-                <button type="submit" class="btn btn-primary w-100" data-loading-text="Generating Post-Quantum Keys...">
-                    <i class="bi bi-person-plus me-1"></i>Register &amp; Generate PQC Keys
-                </button>
-            </form>
-
-            <hr class="my-3" />
-            <div class="text-center small text-muted">
-                Already have an account? <a asp-page="/Account/Login" class="fw-semibold text-primary-teal text-decoration-none">Sign in</a>
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Email" class="field-label">Email address</label>
+                <input asp-for="Input.Email" class="pv-input" autocomplete="email" required />
+                <span asp-validation-for="Input.Email" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Role" class="field-label">Account role</label>
+                <select asp-for="Input.Role" class="pv-select" required>
+                    <option value="@UserRoles.Doctor">Doctor</option>
+                    <option value="@UserRoles.LabStaff">Lab Staff</option>
+                    <option value="@UserRoles.AuthorizedRecipient">Authorized Recipient</option>
+                </select>
+                <span class="field-hint">Administrator role cannot be self-assigned.</span>
+                <span asp-validation-for="Input.Role" class="field-error"></span>
             </div>
         </div>
+
+        <div class="form-grid-2">
+            <div class="field">
+                <label asp-for="Input.Password" class="field-label">Password</label>
+                <div class="password-field">
+                    <input asp-for="Input.Password" id="regPassword" class="pv-input" autocomplete="new-password" required />
+                    <button type="button" class="password-toggle" data-password-toggle="regPassword" aria-label="Show password" aria-pressed="false">
+                        @PvIcons.Svg("eye", 16)
+                    </button>
+                </div>
+                <span asp-validation-for="Input.Password" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.ConfirmPassword" class="field-label">Confirm password</label>
+                <div class="password-field">
+                    <input asp-for="Input.ConfirmPassword" id="regConfirm" class="pv-input" autocomplete="new-password" required />
+                    <button type="button" class="password-toggle" data-password-toggle="regConfirm" aria-label="Show password" aria-pressed="false">
+                        @PvIcons.Svg("eye", 16)
+                    </button>
+                </div>
+                <span asp-validation-for="Input.ConfirmPassword" class="field-error"></span>
+            </div>
+        </div>
+
+        <p class="field-hint" style="margin:0;">
+            Minimum 8 characters with uppercase, lowercase, digit, and symbol.
+        </p>
+
+        <button type="submit" class="btn-pv btn-pv-primary" style="width:100%;height:42px;" data-loading-text="Creating account & provisioning keys...">
+            Create account
+        </button>
+    </form>
+
+    <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--pv-border);font-size:13px;color:var(--pv-text-secondary);">
+        Already registered? <a asp-page="/Account/Login" class="fw-medium">Sign in</a>
     </div>
 </div>
 

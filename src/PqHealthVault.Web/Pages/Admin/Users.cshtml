@@ -4,73 +4,75 @@
     ViewData["Title"] = "User Management";
 }
 
-<div class="mb-3">
-    <h1 class="h4 fw-bold mb-1">Administrator User Management</h1>
-    <p class="small text-muted mb-0">
-        Manage user roles and account status. Following least privilege, Administrators do <strong>not</strong> receive automatic permission to decrypt or download documents owned by other users.
-    </p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">User management</h1>
+        <p class="page-subtitle">
+            Manage roles and account activation. Following least privilege, Administrators do not automatically receive decryption access to documents owned by other users.
+        </p>
+    </div>
 </div>
 
-<div class="pq-card">
-    <div tabindex="0" role="region" aria-label="Registered users" class="table-wrapper">
-        <table class="pq-table">
-            <thead>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Registered users">
+    <table class="pv-table">
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Department</th>
+                <th>Role</th>
+                <th>PQC keys</th>
+                <th>Status</th>
+                <th class="align-right">Account</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
                 <tr>
-                    <th>User</th>
-                    <th>Department</th>
-                    <th>Role</th>
-                    <th>PQC Keys</th>
-                    <th>Status</th>
-                    <th class="text-end">Manage</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var u in Model.Users)
-                {
-                    <tr>
-                        <th>
-                            <div class="fw-semibold">@u.FullName</div>
-                            <div class="small text-muted">@u.Email</div>
-                        </th>
-                        <td class="small">@u.Department</td>
-                        <td>
-                            <form method="post" asp-page-handler="UpdateRole" class="d-flex gap-1 align-items-center">
+                    <th>
+                        <div class="fw-medium text-small">@u.FullName</div>
+                        <div class="text-xs text-muted">@u.Email</div>
+                    </th>
+                    <td class="text-small text-secondary">@u.Department</td>
+                    <td>
+                        <form method="post" asp-page-handler="UpdateRole" class="row-flex" style="flex-wrap:nowrap;">
+                            <input type="hidden" name="userId" value="@u.UserId" />
+                            <select name="role" class="pv-select pv-select-sm" style="width:auto;" aria-label="Role for @u.Email">
+                                @foreach (var r in UserRoles.All)
+                                {
+                                    <option value="@r" selected="@(u.Role == r)">@UserRoles.GetDisplayName(r)</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn-pv btn-pv-neutral btn-pv-sm">Save</button>
+                        </form>
+                    </td>
+                    <td>
+                        <span class="status-label @(u.HasActiveKem && u.HasActiveDsa ? "status-success" : "status-warning")">
+                            <span class="status-dot"></span>@(u.HasActiveKem ? "KEM" : "No KEM") · @(u.HasActiveDsa ? "DSA" : "No DSA")
+                        </span>
+                    </td>
+                    <td>
+                        <span class="status-label @(u.IsActive ? "status-success" : "status-danger")">
+                            <span class="status-dot"></span>@(u.IsActive ? "Active" : "Disabled")
+                        </span>
+                    </td>
+                    <td class="align-right">
+                        @if (!u.IsCurrentAdmin)
+                        {
+                            <form method="post" asp-page-handler="ToggleActive" style="display:inline;">
                                 <input type="hidden" name="userId" value="@u.UserId" />
-                                <select name="role" class="form-select form-select-sm" style="width: auto;" aria-label="Role for @u.Email">
-                                    @foreach (var r in UserRoles.All)
-                                    {
-                                        <option value="@r" selected="@(u.Role == r)">@UserRoles.GetDisplayName(r)</option>
-                                    }
-                                </select>
-                                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                <button type="submit" class="btn-pv btn-pv-neutral btn-pv-sm" style="@(u.IsActive ? "color:var(--pv-danger);" : "color:var(--pv-success);")">
+                                    @(u.IsActive ? "Disable" : "Enable")
+                                </button>
                             </form>
-                        </td>
-                        <td class="small">
-                            <span class="pq-badge @(u.HasActiveKem && u.HasActiveDsa ? "pq-badge-success" : "pq-badge-warning")">
-                                @(u.HasActiveKem ? "KEM" : "No KEM") · @(u.HasActiveDsa ? "DSA" : "No DSA")
-                            </span>
-                        </td>
-                        <td>
-                            <span class="pq-badge @(u.IsActive ? "pq-badge-success" : "pq-badge-danger")">@(u.IsActive ? "Active" : "Disabled")</span>
-                        </td>
-                        <td class="text-end">
-                            @if (!u.IsCurrentAdmin)
-                            {
-                                <form method="post" asp-page-handler="ToggleActive" class="d-inline">
-                                    <input type="hidden" name="userId" value="@u.UserId" />
-                                    <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")">
-                                        @(u.IsActive ? "Disable" : "Enable")
-                                    </button>
-                                </form>
-                            }
-                            else
-                            {
-                                <span class="small text-muted">Current user</span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                        }
+                        else
+                        {
+                            <span class="text-xs text-muted">Current user</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

@@ -1,107 +1,192 @@
 @page
 @model PqHealthVault.Web.Pages.Documents.ManageAccessModel
 @{
-    ViewData["Title"] = "Manage Access & Revocation";
+    ViewData["Title"] = "Manage Access";
 }
 
-<div class="mb-3">
-    <h1 class="h4 fw-bold mb-1">Manage Access &amp; Revocation</h1>
-    <p class="small text-muted mb-0">Review and revoke recipient-specific sharing permissions on documents you own.</p>
-</div>
-
-<div class="alert alert-warning small d-flex align-items-start gap-2 mb-3">
-    <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+<div class="page-header no-border">
     <div>
-        <strong>Important revocation boundary:</strong> Revoking a permission disables the recipient's server-side key record and blocks all future retrieval through PqHealthVault. It <strong>cannot erase plaintext copies</strong> that a recipient legitimately downloaded before revocation. To protect future confidentiality against former recipients, upload a new encrypted version (new DEK &amp; signature).
+        <h1 class="page-title">Manage access</h1>
+        <p class="page-subtitle">Grant or revoke recipient-specific access across your document versions. Revocation cannot erase previously downloaded copies.</p>
+    </div>
+    <div class="page-actions">
+        @if (Model.OwnerVersions.Count > 0 && Model.AvailableRecipients.Count > 0)
+        {
+            <button type="button" class="btn-pv btn-pv-primary" data-dialog-target="grantAccessDialog">
+                @PvIcons.Svg("plus", 16)<span>Grant access</span>
+            </button>
+        }
     </div>
 </div>
 
-<div class="pq-card">
-    @if (Model.Shares.Count == 0)
-    {
-        <div class="empty-state">
-            <i class="bi bi-shield-check"></i>
-            <h2 class="h6 fw-semibold text-dark">No sharing permissions yet</h2>
-            <p class="small mb-0">Share any document from <a asp-page="/Documents/Index">My Documents</a> to manage recipient access here.</p>
-        </div>
-    }
-    else
-    {
-        <div tabindex="0" role="region" aria-label="Sharing permissions and revocation" class="table-wrapper">
-            <table class="pq-table">
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>Version</th>
-                        <th>Recipient</th>
-                        <th>KEM Key ID</th>
-                        <th>Granted (UTC)</th>
-                        <th>Status</th>
-                        <th class="text-end">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var s in Model.Shares)
-                    {
-                        var dialogId = $"revoke-dlg-{s.Id:N}";
-                        <tr>
-                            <th>
-                                <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="text-decoration-none text-dark fw-semibold">@s.Document.Title</a>
-                            </th>
-                            <td><span class="mono-code">v@s.DocumentVersion.VersionNumber</span></td>
-                            <td class="small">
-                                <div>@s.RecipientUser.FullName</div>
-                                <div class="text-muted" style="font-size: 0.72rem;">@s.RecipientUser.Email</div>
-                            </td>
-                            <td><span class="mono-code" style="font-size: 0.72rem;">@s.RecipientKeyRecord.RecipientKemKeyId</span></td>
-                            <td class="small text-muted">
-                                @s.GrantedAtUtc.ToString("yyyy-MM-dd HH:mm")
-                                @if (s.RevokedAtUtc.HasValue)
-                                {
-                                    <div class="text-danger" style="font-size: 0.72rem;">Revoked @s.RevokedAtUtc.Value.ToString("yyyy-MM-dd HH:mm")</div>
-                                }
-                            </td>
-                            <td>
-                                <span class="pq-badge @(s.Status == ShareStatus.Active ? "pq-badge-success" : "pq-badge-danger")">@s.Status</span>
-                            </td>
-                            <td class="text-end">
-                                @if (s.Status == ShareStatus.Active)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-dialog-target="@dialogId">
-                                        <i class="bi bi-x-circle me-1"></i>Revoke
-                                    </button>
-
-                                    <dialog id="@dialogId" class="pq-dialog" aria-labelledby="@dialogId-title" data-open-trigger>
-                                        <div class="pq-card-header">
-                                            <h2 id="@dialogId-title" class="h6 mb-0 fw-semibold">Revoke sharing access?</h2>
-                                        </div>
-                                        <div class="pq-card-body small text-start">
-                                            <p class="mb-2">
-                                                Revoke <strong>@s.RecipientUser.FullName</strong> (@s.RecipientUser.Email)'s access to
-                                                <strong>@s.Document.Title</strong> (v@s.DocumentVersion.VersionNumber)?
-                                            </p>
-                                            <p class="text-muted mb-3">
-                                                Their recipient-specific ML-KEM key record will be deactivated immediately. Future downloads will be denied.
-                                                Previously downloaded copies cannot be erased remotely.
-                                            </p>
-                                            <div class="d-flex justify-content-end gap-2">
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" data-dialog-close autofocus>Cancel</button>
-                                                <form method="post" asp-page-handler="Revoke" asp-route-shareId="@s.Id" class="d-inline">
-                                                    <button type="submit" class="btn btn-sm btn-danger">Confirm Revoke</button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </dialog>
-                                }
-                                else
-                                {
-                                    <span class="small text-muted">—</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+<div class="pv-tabs" role="tablist" aria-label="Access status filter">
+    <a class="pv-tab @(Model.Tab == "all" ? "active" : "")" asp-page="/Documents/ManageAccess" asp-route-tab="all" asp-route-documentId="@Model.DocumentId">All records <span class="text-muted tabular">(@Model.AllCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "active" ? "active" : "")" asp-page="/Documents/ManageAccess" asp-route-tab="active" asp-route-documentId="@Model.DocumentId">Active <span class="text-muted tabular">(@Model.ActiveCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "expired" ? "active" : "")" asp-page="/Documents/ManageAccess" asp-route-tab="expired" asp-route-documentId="@Model.DocumentId">Expired <span class="text-muted tabular">(@Model.ExpiredCount)</span></a>
+    <a class="pv-tab @(Model.Tab == "revoked" ? "active" : "")" asp-page="/Documents/ManageAccess" asp-route-tab="revoked" asp-route-documentId="@Model.DocumentId">Revoked <span class="text-muted tabular">(@Model.RevokedCount)</span></a>
 </div>
+
+<form method="get" class="toolbar">
+    <input type="hidden" name="tab" value="@Model.Tab" />
+    <div class="search-box">
+        @PvIcons.Svg("search", 15)
+        <input type="search" class="pv-input" placeholder="Search document or recipient..." aria-label="Search access records" data-table-search="accessTable" />
+    </div>
+    <div class="row-flex">
+        <select name="documentId" class="pv-select pv-select-sm" style="width:auto;" aria-label="Filter by document" onchange="this.form.submit()">
+            <option value="">All documents</option>
+            @foreach (var d in Model.OwnerDocuments)
+            {
+                <option value="@d.Id" selected="@(Model.DocumentId == d.Id)">@d.Title</option>
+            }
+        </select>
+    </div>
+</form>
+
+@if (Model.Shares.Count == 0)
+{
+    <div class="pv-panel empty-state">
+        <div class="empty-icon">@PvIcons.Svg("users", 28)</div>
+        <h3>No access records found</h3>
+        <p>Grant access to a registered user on any of your document versions to manage permissions here.</p>
+    </div>
+}
+else
+{
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Access records">
+        <table class="pv-table" id="accessTable">
+            <thead>
+                <tr>
+                    <th>Document</th>
+                    <th>Recipient</th>
+                    <th>Version</th>
+                    <th>Expiry</th>
+                    <th>Status</th>
+                    <th class="align-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Shares)
+                {
+                    var isExpired = s.Status == ShareStatus.Active && s.ExpiresAtUtc.HasValue && s.ExpiresAtUtc <= DateTime.UtcNow;
+                    var isActive = s.Status == ShareStatus.Active && !isExpired && s.RecipientKeyRecord.IsActive;
+                    var dialogId = $"revoke-dlg-{s.Id:N}";
+                    var detailsUrl = Url.Page("/Documents/Details", new { id = s.DocumentId, versionId = s.DocumentVersionId });
+                    <tr data-href="@detailsUrl" data-search-row data-search-text="@s.Document.Title @s.RecipientUser.FullName @s.RecipientUser.Email">
+                        <th>
+                            <a asp-page="/Documents/Details" asp-route-id="@s.DocumentId" asp-route-versionId="@s.DocumentVersionId" class="doc-title-link">@s.Document.Title</a>
+                            <div class="text-xs text-muted tabular">Granted @PvFormat.Utc(s.GrantedAtUtc)</div>
+                        </th>
+                        <td>
+                            <div class="text-small fw-medium">@s.RecipientUser.FullName</div>
+                            <div class="text-xs text-muted">@s.RecipientUser.Email</div>
+                        </td>
+                        <td><span class="mono-sm">v@(s.DocumentVersion.VersionNumber)</span></td>
+                        <td class="text-xs text-secondary tabular">
+                            @PvFormat.UtcDate(s.ExpiresAtUtc)
+                            @if (s.RevokedAtUtc.HasValue)
+                            {
+                                <div style="color:var(--pv-danger);">Revoked @s.RevokedAtUtc.Value.ToString("yyyy-MM-dd")</div>
+                            }
+                        </td>
+                        <td>
+                            @if (isActive)
+                            {
+                                <span class="status-label status-success"><span class="status-dot"></span>Active</span>
+                            }
+                            else if (isExpired)
+                            {
+                                <span class="status-label status-warning"><span class="status-dot"></span>Expired</span>
+                            }
+                            else
+                            {
+                                <span class="status-label status-danger"><span class="status-dot"></span>Revoked</span>
+                            }
+                        </td>
+                        <td class="align-right">
+                            @if (s.Status == ShareStatus.Active)
+                            {
+                                <button type="button" class="btn-pv btn-pv-neutral btn-pv-sm" style="color:var(--pv-danger);" data-dialog-target="@dialogId">Revoke</button>
+
+                                <dialog id="@dialogId" class="pv-dialog" aria-labelledby="@dialogId-title">
+                                    <div class="pv-dialog-head">
+                                        <h2 id="@dialogId-title" class="pv-dialog-title">Revoke access?</h2>
+                                        <button type="button" class="btn-pv btn-pv-ghost btn-pv-icon" data-dialog-close aria-label="Close dialog">@PvIcons.Svg("x", 16)</button>
+                                    </div>
+                                    <div class="pv-dialog-body" style="text-align:left;">
+                                        <p style="margin-bottom:12px;">
+                                            Revoke <strong>@s.RecipientUser.FullName</strong> (<span class="mono" style="font-size:12px;">@s.RecipientUser.Email</span>)'s access to
+                                            <strong>@s.Document.Title</strong> (v@(s.DocumentVersion.VersionNumber))?
+                                        </p>
+                                        <p class="text-small text-secondary" style="margin:0;">
+                                            Revocation immediately disables the recipient's server-side key record and blocks future retrieval through PqHealthVault.
+                                            It cannot erase plaintext copies downloaded prior to revocation.
+                                        </p>
+                                    </div>
+                                    <div class="pv-dialog-foot">
+                                        <button type="button" class="btn-pv btn-pv-neutral btn-pv-sm" data-dialog-close autofocus>Cancel</button>
+                                        <form method="post" asp-page-handler="Revoke" asp-route-shareId="@s.Id" style="display:inline;">
+                                            <button type="submit" class="btn-pv btn-pv-danger btn-pv-sm">Confirm revoke</button>
+                                        </form>
+                                    </div>
+                                </dialog>
+                            }
+                            else
+                            {
+                                <span class="text-xs text-muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<!-- Grant Access Dialog -->
+@if (Model.OwnerVersions.Count > 0 && Model.AvailableRecipients.Count > 0)
+{
+    <dialog id="grantAccessDialog" class="pv-dialog" aria-labelledby="grantAccessTitle">
+        <div class="pv-dialog-head">
+            <h2 id="grantAccessTitle" class="pv-dialog-title">Grant document access</h2>
+            <button type="button" class="btn-pv btn-pv-ghost btn-pv-icon" data-dialog-close aria-label="Close dialog">@PvIcons.Svg("x", 16)</button>
+        </div>
+        <form method="post" asp-page-handler="Grant" data-show-loading>
+            <div class="pv-dialog-body stack-md">
+                <div class="field">
+                    <label for="grantVersionId" class="field-label">Document &amp; exact version</label>
+                    <select id="grantVersionId" name="versionId" class="pv-select" required>
+                        @foreach (var v in Model.OwnerVersions)
+                        {
+                            <option value="@v.VersionId">@v.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="grantRecipientFilter" class="field-label">Recipient</label>
+                    <input id="grantRecipientFilter" type="search" class="pv-input pv-input-sm" placeholder="Filter by name or email..." data-select-filter="grantRecipientSelect" style="margin-bottom:4px;" />
+                    <select id="grantRecipientSelect" name="recipientUserId" class="pv-select" required>
+                        <option value="">Select recipient...</option>
+                        @foreach (var r in Model.AvailableRecipients)
+                        {
+                            <option value="@r.UserId">@r.FullName (@r.Email) — @r.RoleLabel</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="grantExpiry" class="field-label">Expiry date <span class="text-muted fw-medium">(optional, UTC)</span></label>
+                    <input id="grantExpiry" name="expiresAtLocal" type="date" class="pv-input" />
+                    <span class="field-hint">Leave blank for no expiry until explicitly revoked.</span>
+                </div>
+                <div class="field">
+                    <label for="grantNotes" class="field-label">Notes <span class="text-muted fw-medium">(optional)</span></label>
+                    <input id="grantNotes" name="notes" class="pv-input" placeholder="Reason for sharing" />
+                </div>
+            </div>
+            <div class="pv-dialog-foot">
+                <button type="button" class="btn-pv btn-pv-neutral btn-pv-sm" data-dialog-close>Cancel</button>
+                <button type="submit" class="btn-pv btn-pv-primary btn-pv-sm" data-loading-text="Granting...">Grant access</button>
+            </div>
+        </form>
+    </dialog>
+}

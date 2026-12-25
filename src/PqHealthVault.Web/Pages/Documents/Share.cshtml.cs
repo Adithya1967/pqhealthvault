@@ -14,12 +14,14 @@ public class ShareModel : PageModel
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ISharingService _sharingService;
+    private readonly IAuditService _audit;
 
-    public ShareModel(ApplicationDbContext db, UserManager<ApplicationUser> userManager, ISharingService sharingService)
+    public ShareModel(ApplicationDbContext db, UserManager<ApplicationUser> userManager, ISharingService sharingService, IAuditService audit)
     {
         _db = db;
         _userManager = userManager;
         _sharingService = sharingService;
+        _audit = audit;
     }
 
     [BindProperty(SupportsGet = true)]
@@ -90,7 +92,20 @@ public class ShareModel : PageModel
 
         if (version is null) return NotFound();
         if (!string.Equals(version.Document.OwnerId, user.Id, StringComparison.Ordinal))
+        {
+            var roles = await _userManager.GetRolesAsync(user);
+            await _audit.LogAsync(
+                AuditEventTypes.UnauthorizedAccessDenied,
+                AuditOutcome.Denied,
+                $"Denied share access for document {version.DocumentId} v{version.VersionNumber}: requester is not the document owner.",
+                userId: user.Id,
+                userEmail: user.Email,
+                userRole: roles.FirstOrDefault(),
+                documentId: version.DocumentId,
+                documentVersionId: version.Id,
+                ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString());
             return Forbid();
+        }
 
         DocumentId = version.DocumentId;
         DocumentTitle = version.Document.Title;
